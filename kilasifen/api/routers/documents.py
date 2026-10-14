@@ -7,6 +7,7 @@ from kilasifen.api.deps import (
     get_admin_principal,
     get_document_service,
     get_job_service,
+    get_nomination_lookup,
     require_emitter_read,
     require_fiscal_write,
 )
@@ -23,13 +24,16 @@ from kilasifen.api.schemas.documents import (
     FacturaCreateRequest,
     KudeData,
     KudeEnvelope,
+    NominationResponse,
     NotaCreditoCreateRequest,
     NotaDebitoCreateRequest,
 )
 from kilasifen.api.schemas.jobs import JobResponse
 from kilasifen.application.documents.service import DocumentService
+from kilasifen.application.events.nominations import NominationLookup
 from kilasifen.application.jobs.service import JobService
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.events.models import Event
 from kilasifen.domain.jobs.models import Job
 from kilasifen.domain.sandbox import SandboxOutcome
 
@@ -198,13 +202,17 @@ def get_document(
     _principal=Depends(require_emitter_read),
     service: DocumentService = Depends(get_document_service),
     job_service: JobService = Depends(get_job_service),
+    nominations: NominationLookup = Depends(get_nomination_lookup),
 ) -> DocumentWithJobEnvelope:
     document = service.get_document_for_emitter(
         emitter_id=emitter_id, document_id=document_id
     )
     job = job_service.get_for_entity("document", document.id)
+    data = _document_with_job(document, job)
+    if document.document_type == "factura":
+        data.nomination = _nomination(nominations.for_document(document.id))
     return DocumentWithJobEnvelope(
-        data=_document_with_job(document, job),
+        data=data,
         correlation_id=request.state.correlation_id,
     )
 
@@ -407,6 +415,17 @@ def _document_created_response(
     return JSONResponse(
         status_code=status.HTTP_200_OK if replayed else status.HTTP_201_CREATED,
         content=envelope.model_dump(mode="json"),
+    )
+
+
+def _nomination(event: Event | None) -> NominationResponse | None:
+    if event is None:
+        return None
+    typed_contract = (event.input_payload or {}).get("typed_contract") or {}
+    return NominationResponse(
+        event_id=event.id,
+        status=event.status,
+        receptor=(typed_contract.get("payload") or {}).get("receptor"),
     )
 
 

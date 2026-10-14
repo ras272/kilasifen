@@ -3,10 +3,15 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from kilasifen.api.schemas.common import SuccessEnvelope
+from kilasifen.api.schemas.documents import CustomerPayload
 from kilasifen.api.schemas.jobs import JobResponse
+from kilasifen.domain.common.errors import FiscalRuleError
+from kilasifen.domain.events.nomination import resolve_nomination_receiver
+from kilasifen.engine.sdk.catalogos import descripcion_departamento, descripcion_pais
+from kilasifen.engine.sdk.fiscal import calculate_mod11_dv
 
 
 class EventCreateRequest(BaseModel):
@@ -21,6 +26,51 @@ class CancelDocumentRequest(BaseModel):
     """Cancelación de un DTE aprobado."""
 
     motivo: str = Field(min_length=5, max_length=500)
+
+
+class NominateDocumentRequest(BaseModel):
+    """Nominación de una factura emitida a un receptor innominado (NT 14)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    motivo: str = Field(
+        min_length=5,
+        max_length=500,
+        description="mOtEve: motivo de la nominación (5 a 500 caracteres, sin "
+        "saltos de línea).",
+    )
+    receptor: CustomerPayload = Field(
+        description="El receptor que se nombra, con la misma forma que `cliente` "
+        "de la factura. No puede ser innominado (NT 27) ni B2G; un contribuyente "
+        "va con B2B y un no contribuyente con B2C o B2F (4475). Sin "
+        "`compras_publicas`."
+    )
+
+    @field_validator("motivo")
+    @classmethod
+    def validate_motivo(cls, value: str) -> str:
+        if any(char in value for char in "\r\n\t"):
+            raise FiscalRuleError(
+                "events.invalid_motivo_whitespace",
+                "motivo cannot contain line breaks or tabs",
+            )
+        return value
+
+    @model_validator(mode="after")
+    def validate_receptor(self) -> "NominateDocumentRequest":
+        if self.receptor.compras_publicas is not None:
+            raise FiscalRuleError(
+                "events.nominate.receptor.compras_publicas_not_allowed",
+                "a nominated receiver has no public procurement data",
+            )
+        # A ReceiverRuleError is a FiscalRuleError: the 422 entry carries its code.
+        resolve_nomination_receiver(
+            self.receptor.model_dump(exclude_none=True),
+            country_description=descripcion_pais,
+            department_description=descripcion_departamento,
+            mod11_dv=calculate_mod11_dv,
+        )
+        return self
 
 
 class InutilizeRequest(BaseModel):

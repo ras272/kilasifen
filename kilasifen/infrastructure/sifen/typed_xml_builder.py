@@ -591,6 +591,10 @@ def _build_base_document_root(
     _sub(gope, "iTipEmi", "1")
     _sub(gope, "dDesTipEmi", "Normal")
     _sub(gope, "dCodSeg", codigo_seguridad)
+    informacion_emisor = typed_payload.get("informacion_emisor")
+    if informacion_emisor:
+        # B005 dInfoEmi (MT v150 p. 62): follows dCodSeg in tgCOpeDE.
+        _sub(gope, "dInfoEmi", str(informacion_emisor))
 
     gtimb = _sub(de, "gTimb")
     _sub(gtimb, "iTiDE", str(i_tide))
@@ -787,7 +791,16 @@ def _assert_innominado_limit(
 
 
 def _append_receiver(*, gdat: ET.Element, receiver: Receiver) -> None:
-    rec = _sub(gdat, "gDatRec")
+    append_receiver_fields(_sub(gdat, "gDatRec"), receiver)
+
+
+def append_receiver_fields(rec: ET.Element, receiver: Receiver) -> None:
+    """Write the receiver fields into ``rec``.
+
+    ``gDatRec`` (D201-D217) and the nominacion event ``rGEveNom``
+    (GENFE004-026, NT 14) carry the same tags in the same order.
+    """
+
     _sub(rec, "iNatRec", str(receiver.nature))
     _sub(rec, "iTiOpe", str(receiver.operation_type))
     _sub(rec, "cPaisRec", receiver.country_code)

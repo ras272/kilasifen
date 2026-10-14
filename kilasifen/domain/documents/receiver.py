@@ -95,6 +95,45 @@ class Receiver:
     def is_innominado(self) -> bool:
         return self.id_type == INNOMINADO
 
+    def identity(self) -> "ReceiverIdentity":
+        return ReceiverIdentity(
+            nature=self.nature,
+            ruc=self.ruc,
+            dv=self.dv,
+            id_type=self.id_type,
+            id_number=self.id_number,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ReceiverIdentity:
+    """Who a DE or an event names as receiver: D201 and D205-D210.
+
+    Enough to tell whether two DE share their receiver (2441, NT 10; 2442,
+    NT 15), which SIFEN checks between a note and its associated invoice.
+    """
+
+    nature: int | None  # D201 iNatRec
+    ruc: str | None = None  # D206 dRucRec
+    dv: str | None = None  # D207 dDVRec
+    id_type: int | None = None  # D208 iTipIDRec
+    id_number: str | None = None  # D210 dNumIDRec
+
+    @property
+    def is_innominado(self) -> bool:
+        return self.id_type == INNOMINADO
+
+    def same_as(self, other: "ReceiverIdentity") -> bool:
+        """Same taxpayer (RUC and DV) or same identity document (type, number)."""
+
+        if self.nature != other.nature:
+            return False
+        if self.nature == 1:
+            return (_key(self.ruc), _key(self.dv)) == (_key(other.ruc), _key(other.dv))
+        return self.id_type == other.id_type and _key(self.id_number) == _key(
+            other.id_number
+        )
+
 
 def resolve_receiver(
     cliente: dict,
@@ -344,6 +383,10 @@ def _int(value, field: str) -> int | None:
         return int(str(value).strip())
     except ValueError as exc:
         raise ReceiverRuleError(f"documents.cliente.{field}_invalid") from exc
+
+
+def _key(value: str | None) -> str | None:
+    return value.strip().upper() if value is not None else None
 
 
 def _text(value) -> str | None:

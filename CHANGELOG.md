@@ -312,6 +312,17 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Added
 
+- Evento de nominación de una factura emitida a un innominado (NT 14):
+  `POST /v1/emitters/{emitter_id}/documents/{document_id}/nominate` con
+  `motivo` y `receptor` (forma de `cliente`, sin innominado por la NT 27 ni
+  B2G). Mismo ciclo que la cancelación (`0600`, webhook
+  `document.nominated`); tras un intento incierto o un `4453` se consulta el
+  CDC antes de reenviar (decisión F73). `GET /documents/{id}` de una factura
+  muestra `data.nomination`, y una nota de crédito o débito sobre una factura
+  innominada exige la nominación aprobada y el receptor nominado (2442).
+- `informacion_emisor` en facturas y notas: se escribe en `dInfoEmi` (B005,
+  hasta 3000 caracteres en una línea) y se imprime en el KuDE
+  (`kude.informacion_emisor`).
 - Alta de emisores desde el ERP (ADR-0003): el scope de consumidor
   `emitters:create` permite `POST /v1/emitters`, y el emisor queda siempre a
   nombre del consumidor de la credencial (`403 emitters.owner_not_allowed` si

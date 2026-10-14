@@ -59,6 +59,7 @@ SUMMARY_TRANSLATIONS = {
     "Get Document Kude": "Descargar KuDE",
     "Get Document Kude Data": "Obtener datos del KuDE",
     "Get Job": "Obtener job",
+    "Nominate Document": "Nominar factura",
     "Retry Job": "Reintentar job",
     "List Jobs": "Listar jobs",
     "Query Ruc": "Consultar RUC en SIFEN",

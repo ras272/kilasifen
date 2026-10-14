@@ -13,6 +13,7 @@ import type {
   InutilizeNumbersInput,
   Job,
   KilaResponse,
+  NominateDocumentInput,
   NotaCreditoCreateInput,
   NotaDebitoCreateInput,
   ReconciledDocument,
@@ -182,6 +183,18 @@ export class EventsResource {
   ): Promise<KilaResponse<CreatedEvent>> {
     return this.http.json<CreatedEvent>(
       `/v1/emitters/${segment(emitterId, "emitterId")}/documents/${segment(documentId, "documentId")}/cancel`,
+      { method: "POST", body: input, ...requestFields(options) },
+    );
+  }
+
+  nominate(
+    emitterId: string,
+    documentId: string,
+    input: NominateDocumentInput,
+    options: RequestOptions = {},
+  ): Promise<KilaResponse<CreatedEvent>> {
+    return this.http.json<CreatedEvent>(
+      `/v1/emitters/${segment(emitterId, "emitterId")}/documents/${segment(documentId, "documentId")}/nominate`,
       { method: "POST", body: input, ...requestFields(options) },
     );
   }

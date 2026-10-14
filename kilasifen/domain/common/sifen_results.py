@@ -88,6 +88,12 @@ CANCELLATION_DUPLICATE_CODE = "4003"
 #: §11.6.2, p. 135).
 INUTILIZATION_OVERLAP_CODE = "4066"
 
+#: Nominacion, GENFE002b: "El CDC del DTE informado ya cuenta con un evento
+#: previo de nominacion de factura electronica" (NT 14). A retry gets it when
+#: an earlier attempt was registered, so like 4003 it is checked against
+#: ``xContEv`` and never read as a final rejection on its own (DECISIONES F73).
+NOMINATION_DUPLICATE_CODE = "4453"
+
 
 class ReceptionState(str, Enum):
     """How the platform reads one siRecepDE answer."""

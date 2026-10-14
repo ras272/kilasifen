@@ -1,4 +1,4 @@
-"""Typed SIFEN event XML builders (cancelacion + inutilizacion)."""
+"""Typed SIFEN event XML builders (cancelacion, inutilizacion, nominacion)."""
 
 from __future__ import annotations
 
@@ -10,14 +10,18 @@ from lxml import etree
 from xsdata.formats.dataclass.serializers import XmlSerializer
 from xsdata.formats.dataclass.serializers.config import SerializerConfig
 
+from kilasifen.domain.documents.receiver import Receiver
 from kilasifen.engine.de.bindings.v150.evento_v150 import TgGroupGesEve
 from kilasifen.engine.de.bindings.v150.ws_si_recep_evento_v150 import REnviEventoDe
 from kilasifen.engine.sdk.errors import SifenValidationError
 from kilasifen.engine.sdk.signer import get_pkcs12_signer
 from kilasifen.engine.sdk.validation import validate_xml
+from kilasifen.infrastructure.sifen.typed_xml_builder import append_receiver_fields
 
 SIFEN_NS = "http://ekuatia.set.gov.py/sifen/xsd"
 ET.register_namespace("", SIFEN_NS)
+
+_XML_DECLARATION = re.compile(r"^\s*<\?xml[^>]*\?>")
 
 _WS_SERIALIZER = XmlSerializer(
     config=SerializerConfig(xml_declaration=True, encoding="UTF-8")
@@ -60,6 +64,54 @@ def build_signed_cancel_event_group_xml(
         certificate_password=certificate_password,
     )
     _validate_event_group_xml(signed_xml)
+    return signed_xml
+
+
+def build_signed_nomination_event_group_xml(
+    *,
+    cdc: str,
+    motivo: str,
+    receiver: Receiver,
+    signed_at: datetime,
+    event_id: str,
+    certificate_bytes: bytes,
+    certificate_password: str,
+) -> str:
+    """Build and sign `gGroupGesEve` for the nominacion of an FE (NT 14).
+
+    ``rGEveNom`` takes the CDC, the motive and the receiver fields in the
+    order of ``gDatRec`` (GENFE004-026). It is validated against the XSD as
+    text: the generated binding of ``trGEveNom`` still carries v141 types
+    (``iTipIDRec`` up to 5, ``dDesPaisRe`` up to 30 characters) that would
+    refuse valid v150 values such as the identity documents 6 and 9.
+    """
+
+    normalized_cdc = _normalize_cdc(cdc, error_code="events.nominate.invalid_cdc")
+    normalized_motive = _normalize_motive(motivo)
+    normalized_event_id = _normalize_event_id(event_id)
+    signed_at_value = signed_at.strftime("%Y-%m-%dT%H:%M:%S")
+
+    root = ET.Element(_tag("gGroupGesEve"))
+    r_ges_eve = ET.SubElement(root, _tag("rGesEve"))
+    r_eve = ET.SubElement(r_ges_eve, _tag("rEve"))
+    r_eve.set("Id", normalized_event_id)
+    ET.SubElement(r_eve, _tag("dFecFirma")).text = signed_at_value
+    ET.SubElement(r_eve, _tag("dVerFor")).text = "150"
+
+    g_group = ET.SubElement(r_eve, _tag("gGroupTiEvt"))
+    nomination = ET.SubElement(g_group, _tag("rGEveNom"))
+    ET.SubElement(nomination, _tag("Id")).text = normalized_cdc
+    ET.SubElement(nomination, _tag("mOtEve")).text = normalized_motive
+    append_receiver_fields(nomination, receiver)
+
+    unsigned_xml = ET.tostring(root, encoding="unicode", xml_declaration=True)
+    signed_xml = _sign_xml(
+        unsigned_xml=unsigned_xml,
+        event_id=normalized_event_id,
+        certificate_bytes=certificate_bytes,
+        certificate_password=certificate_password,
+    )
+    _validate_event_group_text(signed_xml)
     return signed_xml
 
 
@@ -175,10 +227,23 @@ def _validate_event_group_xml(group_xml: str) -> None:
         raise SifenValidationError(f"events.xml.invalid_schema:{errors[0]}")
 
 
-def _normalize_cdc(cdc: str) -> str:
+def _validate_event_group_text(group_xml: str) -> None:
+    """Validate the signed group, as it will travel, inside ``rEnviEventoDe``."""
+
+    body = _XML_DECLARATION.sub("", group_xml, count=1)
+    request_xml = (
+        f'<rEnviEventoDe xmlns="{SIFEN_NS}"><dId>1</dId>'
+        f"<dEvReg>{body}</dEvReg></rEnviEventoDe>"
+    )
+    errors = validate_xml(request_xml)
+    if errors:
+        raise SifenValidationError(f"events.xml.invalid_schema:{errors[0]}")
+
+
+def _normalize_cdc(cdc: str, *, error_code: str = "events.cancel.invalid_cdc") -> str:
     value = str(cdc).strip()
     if len(value) != 44 or not value.isdigit():
-        raise SifenValidationError("events.cancel.invalid_cdc")
+        raise SifenValidationError(error_code)
     return value
 
 

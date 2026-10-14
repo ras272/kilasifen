@@ -85,6 +85,12 @@ Por eso, emití la nota cuando la factura ya esté `approved` o
 `approved_with_observation`, con el mismo `cliente` y la misma `moneda`, y
 llevá en tu ERP el acumulado de notas de crédito de cada factura.
 
+Una excepción sí se controla al crear: si la factura asociada es innominada,
+la nota necesita antes la nominación de esa factura y su `cliente` tiene que
+ser el receptor nominado (`409 documents.documento_asociado.nomination_required`
+o `422 documents.documento_asociado.receptor_not_nominated`; ver
+[Nominar una factura](/docs/eventos#nominar-una-factura)).
+
 ## Motivo de la nota
 
 `motivo_emision` (E401) es obligatorio en el XML y el Manual Técnico no le da

@@ -19,6 +19,7 @@ from kilasifen.api.schemas.events import (
     EventWithJobEnvelope,
     InutilizedRangeResponse,
     InutilizeRequest,
+    NominateDocumentRequest,
 )
 from kilasifen.api.schemas.jobs import JobResponse
 from kilasifen.application.events.service import EventService
@@ -71,6 +72,39 @@ def cancel_document(
         emitter_id=emitter_id,
         document_id=document_id,
         motivo=payload.motivo,
+    )
+    return CreatedEventEnvelope(
+        data=_created_event(event, job),
+        correlation_id=request.state.correlation_id,
+    )
+
+
+@router.post(
+    "/emitters/{emitter_id}/documents/{document_id}/nominate",
+    response_model=CreatedEventEnvelope,
+    status_code=status.HTTP_201_CREATED,
+    description=(
+        "Nombra al receptor de una factura emitida a un innominado (evento de "
+        "nominación, NT 14). Sólo para una factura aprobada, no cancelada, "
+        "cuyo receptor sea innominado y que no tenga otra nominación aprobada o "
+        "en curso. Sigue el mismo ciclo que la cancelación: SIFEN la registra "
+        "con `0600`, se publica `document.nominated` y las notas de crédito o "
+        "débito sobre esa factura tienen que nombrar a este receptor (2442)."
+    ),
+)
+def nominate_document(
+    emitter_id: str,
+    document_id: str,
+    payload: NominateDocumentRequest,
+    request: Request,
+    _principal=Depends(require_fiscal_write),
+    service: EventService = Depends(get_event_service),
+) -> CreatedEventEnvelope:
+    event, job = service.nominate_document(
+        emitter_id=emitter_id,
+        document_id=document_id,
+        motivo=payload.motivo,
+        receptor=payload.receptor.model_dump(mode="json", exclude_none=True),
     )
     return CreatedEventEnvelope(
         data=_created_event(event, job),

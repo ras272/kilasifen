@@ -43,6 +43,7 @@ EVENT_KINDS = {
     "rGEveNom": "nominacion",
 }
 CANCELLATION_EVENT_KIND = EVENT_KINDS["rGeVeCan"]
+NOMINATION_EVENT_KIND = EVENT_KINDS["rGEveNom"]
 
 #: Container root of the MT; siblings that arrive without it are wrapped in it.
 _CONTAINER_ROOT = "rContDe"
@@ -97,8 +98,13 @@ class DocumentContainer:
         return self.cancellation_for(cdc) is not None
 
     def cancellation_for(self, cdc: str) -> RegisteredEvent | None:
+        return self.event_for(CANCELLATION_EVENT_KIND, cdc)
+
+    def event_for(self, kind: str, cdc: str) -> RegisteredEvent | None:
+        """The registered event of ``kind`` (see ``EVENT_KINDS``) on ``cdc``."""
+
         for event in self.events:
-            if event.kind != CANCELLATION_EVENT_KIND:
+            if event.kind != kind:
                 continue
             if event.cdc in (None, cdc):
                 return event

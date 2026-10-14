@@ -36,6 +36,7 @@ from kilasifen.domain.common.fiscal_states import (
 )
 from kilasifen.domain.common.paraguay_time import paraguay_now
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.documents.receiver import ReceiverRuleError
 from kilasifen.domain.events.inutilization import (
     ACTIVE_JOB_STATUSES,
     inutilization_deadline,
@@ -43,14 +44,22 @@ from kilasifen.domain.events.inutilization import (
 )
 from kilasifen.domain.events.inutilized_ranges import InutilizedNumberRange
 from kilasifen.domain.events.models import Event
+from kilasifen.domain.events.nomination import (
+    NOMINATION_EVENT_TYPE,
+    identity_payload,
+    resolve_nomination_receiver,
+)
 from kilasifen.domain.jobs.models import Job
+from kilasifen.engine.sdk.catalogos import descripcion_departamento, descripcion_pais
 from kilasifen.engine.sdk.errors import SifenValidationError
+from kilasifen.engine.sdk.fiscal import calculate_mod11_dv
 from kilasifen.infrastructure.crypto.certificate_store import EncryptedCertificateStore
 from kilasifen.infrastructure.sifen.de_facts import (
     PARAGUAY_TZ,
     approval_lower_bound,
     paraguay_today,
     read_de_facts,
+    read_receiver_identity,
 )
 from kilasifen.infrastructure.sifen.event import EventSubmissionGateway
 from kilasifen.infrastructure.sifen.query import (
@@ -60,6 +69,7 @@ from kilasifen.infrastructure.sifen.query import (
 from kilasifen.infrastructure.sifen.typed_event_builder import (
     build_signed_cancel_event_group_xml,
     build_signed_inutilization_event_group_xml,
+    build_signed_nomination_event_group_xml,
 )
 from kilasifen.repositories.certificates import CertificateRepository
 from kilasifen.repositories.documents import DocumentRepository
@@ -75,6 +85,7 @@ logger = logging.getLogger(__name__)
 
 _CANCEL_EVENT_TYPE = CANCEL_EVENT_TYPE
 _INUTILIZATION_EVENT_TYPE = INUTILIZATION_EVENT_TYPE
+_NOMINATION_EVENT_TYPE = NOMINATION_EVENT_TYPE
 
 _DOC_TYPE_TO_ITIDE = {
     "factura": 1,
@@ -435,6 +446,74 @@ class EventService:
         event, job = self.get_event(event_id)
         if event.emitter_id != emitter_id:
             raise NotFoundError("events.not_found")
+        return event, job
+
+    def nominate_document(
+        self,
+        *,
+        emitter_id: str,
+        document_id: str,
+        motivo: str,
+        receptor: dict,
+    ) -> tuple[Event, Job]:
+        """Name the receiver of an invoice issued to an innominado (NT 14).
+
+        DECISIONES F73: checked locally before signing, the rules SIFEN would
+        reject with 4452-4454 and 4469 (only an approved, not cancelled
+        factura issued to D208=5) and the receiver rules of GENFE004-026 and
+        NT 27. The receiver identity is stored with the event: notes on the
+        invoice must name it (2442, NT 15).
+        """
+
+        emitter, _certificate, certificate_bytes, certificate_password = (
+            self._resolve_emitter_and_active_certificate(emitter_id)
+        )
+        document = self._get_document_for_emitter(
+            emitter_id=emitter_id, document_id=document_id
+        )
+        self._validate_nomination(document=document)
+        try:
+            receiver = resolve_nomination_receiver(
+                receptor,
+                country_description=descripcion_pais,
+                department_description=descripcion_departamento,
+                mod11_dv=calculate_mod11_dv,
+            )
+        except ReceiverRuleError as exc:
+            raise UnprocessableEntityError(exc.code) from exc
+
+        event_xml = build_signed_nomination_event_group_xml(
+            cdc=document.cdc or "",
+            motivo=motivo,
+            receiver=receiver,
+            signed_at=_now_asuncion(),
+            event_id=_generate_short_numeric_event_id(),
+            certificate_bytes=certificate_bytes,
+            certificate_password=certificate_password,
+        )
+        payload = {
+            "event_xml": event_xml,
+            "typed_contract": {
+                "contract": "nominate_document_v1",
+                "payload": {
+                    "cdc": document.cdc,
+                    "motivo": motivo,
+                    "receptor": receptor,
+                    "receptor_identity": identity_payload(receiver.identity()),
+                },
+            },
+        }
+        event, job, _ = self._create_and_submit_event(
+            emitter_id=emitter_id,
+            document_id=document_id,
+            event_type=_NOMINATION_EVENT_TYPE,
+            input_payload=payload,
+            emitter=emitter,
+            certificate_bytes=certificate_bytes,
+            certificate_password=certificate_password,
+        )
+        if event.status == "approved":
+            self._apply_approved_event(event=event, protocol=None)
         return event, job
 
     def begin_queued_event_attempt(
@@ -836,6 +915,26 @@ class EventService:
                 )
             return
 
+        if event.event_type == _NOMINATION_EVENT_TYPE and event.document_id:
+            document = self._get_document_for_emitter(
+                emitter_id=event.emitter_id,
+                document_id=event.document_id,
+            )
+            typed = ((event.input_payload or {}).get("typed_contract") or {}).get(
+                "payload"
+            ) or {}
+            self._publish_webhook_event(
+                emitter_id=event.emitter_id,
+                event_type="document.nominated",
+                payload={
+                    "document_id": document.id,
+                    "cdc": document.cdc,
+                    "event_id": event.id,
+                    "receptor": typed.get("receptor"),
+                },
+            )
+            return
+
         if event.event_type != _INUTILIZATION_EVENT_TYPE:
             return
         if self.inutilized_range_repository is None:
@@ -1021,6 +1120,52 @@ class EventService:
             raise ConflictError(
                 "events.cancel.child_dte_not_cancelled",
                 details={"child_cdcs": blocking_children},
+            )
+
+    def _validate_nomination(self, *, document: Document) -> None:
+        if document.document_type != "factura":
+            raise ConflictError("events.nominate.not_a_factura")
+        if _is_cancelled_document(document):
+            raise ConflictError("events.nominate.document_cancelled")
+        document_status = _normalize_status(
+            document.sifen_status or document.internal_status
+        )
+        if not document.cdc or document_status not in _APPROVED_DOCUMENT_STATUSES:
+            raise ConflictError("events.nominate.document_not_approved")
+        receiver = read_receiver_identity(document.signed_xml)
+        if receiver is None:
+            raise ConflictError("events.nominate.signed_xml_missing")
+        if not receiver.is_innominado:
+            raise ConflictError("events.nominate.receiver_not_innominado")
+
+        pending_cancellations = [
+            event.id
+            for event in self.event_repository.list_for_document(
+                document_id=document.id, event_type=_CANCEL_EVENT_TYPE
+            )
+            if _cancellation_may_register(event)
+        ]
+        if pending_cancellations:
+            raise ConflictError(
+                "events.nominate.cancellation_pending",
+                details={"event_ids": pending_cancellations},
+            )
+
+        nominations = self.event_repository.list_for_document(
+            document_id=document.id, event_type=_NOMINATION_EVENT_TYPE
+        )
+        approved = [event.id for event in nominations if event.status == "approved"]
+        if approved:
+            raise ConflictError(
+                "events.nominate.already_nominated", details={"event_ids": approved}
+            )
+        pending = [
+            event.id for event in nominations if _cancellation_may_register(event)
+        ]
+        if pending:
+            # A second request would be a duplicate (4453, NT 14 GENFE002b).
+            raise ConflictError(
+                "events.nominate.already_pending", details={"event_ids": pending}
             )
 
     def _validate_cancellation_deadline(self, document: Document) -> None:

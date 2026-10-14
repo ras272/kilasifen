@@ -1827,6 +1827,17 @@
                 "type": "null"
               }
             ]
+          },
+          "nomination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NominationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sólo en facturas: la nominación aprobada o, si no hay, la última pedida. Las notas sobre una factura nominada nombran a este receptor (2442)."
           }
         },
         "required": [
@@ -3294,6 +3305,19 @@
             ],
             "title": "Indicador Presencia"
           },
+          "informacion_emisor": {
+            "anyOf": [
+              {
+                "maxLength": 3000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dInfoEmi (B005): información de interés del emisor respecto al DE, hasta 3000 caracteres y en una sola línea (el XSD no admite saltos de línea). Viaja en el XML firmado y se imprime en el KuDE.",
+            "title": "Informacion Emisor"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ItemPayload"
@@ -4520,6 +4544,18 @@
             ],
             "title": "Informacion Adicional"
           },
+          "informacion_emisor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dInfoEmi (B005) del XML firmado: información de interés del emisor respecto al DE.",
+            "title": "Informacion Emisor"
+          },
           "items": {
             "description": "Ítems (gCamItem).",
             "items": {
@@ -4643,6 +4679,63 @@
         "title": "KudeEnvelope",
         "type": "object"
       },
+      "NominateDocumentRequest": {
+        "additionalProperties": false,
+        "description": "Nominación de una factura emitida a un receptor innominado (NT 14).",
+        "properties": {
+          "motivo": {
+            "description": "mOtEve: motivo de la nominación (5 a 500 caracteres, sin saltos de línea).",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Motivo",
+            "type": "string"
+          },
+          "receptor": {
+            "$ref": "#/components/schemas/CustomerPayload",
+            "description": "El receptor que se nombra, con la misma forma que `cliente` de la factura. No puede ser innominado (NT 27) ni B2G; un contribuyente va con B2B y un no contribuyente con B2C o B2F (4475). Sin `compras_publicas`."
+          }
+        },
+        "required": [
+          "motivo",
+          "receptor"
+        ],
+        "title": "NominateDocumentRequest",
+        "type": "object"
+      },
+      "NominationResponse": {
+        "description": "Evento de nominación de la factura (NT 14).",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "receptor": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El receptor nombrado, tal como se envió en la nominación.",
+            "title": "Receptor"
+          },
+          "status": {
+            "description": "Estado del evento: `approved` cuando SIFEN lo registró.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "status",
+          "receptor"
+        ],
+        "title": "NominationResponse",
+        "type": "object"
+      },
       "NotaCreditoContractPayload": {
         "additionalProperties": false,
         "description": "Datos de la nota de crédito electrónica (iTiDE 5).",
@@ -4762,6 +4855,19 @@
               }
             ],
             "title": "Fecha Emision"
+          },
+          "informacion_emisor": {
+            "anyOf": [
+              {
+                "maxLength": 3000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dInfoEmi (B005): información de interés del emisor respecto al DE, hasta 3000 caracteres y en una sola línea (el XSD no admite saltos de línea). Viaja en el XML firmado y se imprime en el KuDE.",
+            "title": "Informacion Emisor"
           },
           "items": {
             "items": {
@@ -5104,6 +5210,19 @@
               }
             ],
             "title": "Fecha Emision"
+          },
+          "informacion_emisor": {
+            "anyOf": [
+              {
+                "maxLength": 3000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dInfoEmi (B005): información de interés del emisor respecto al DE, hasta 3000 caracteres y en una sola línea (el XSD no admite saltos de línea). Viaja en el XML firmado y se imprime en el KuDE.",
+            "title": "Informacion Emisor"
           },
           "items": {
             "items": {
@@ -10953,6 +11072,221 @@
         "summary": "Obtener datos del KuDE",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/v1/emitters/{emitter_id}/documents/{document_id}/nominate": {
+      "post": {
+        "description": "Nombra al receptor de una factura emitida a un innominado (evento de nominación, NT 14). Sólo para una factura aprobada, no cancelada, cuyo receptor sea innominado y que no tenga otra nominación aprobada o en curso. Sigue el mismo ciclo que la cancelación: SIFEN la registra con `0600`, se publica `document.nominated` y las notas de crédito o débito sobre esa factura tienen que nombrar a este receptor (2442).\n\n**Scope:** `fiscal:write` (también `platform:admin`).",
+        "operationId": "nominate_document_v1_emitters__emitter_id__documents__document_id__nominate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emitter_id",
+            "required": true,
+            "schema": {
+              "title": "Emitter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NominateDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedEventEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Falta la API key o no es válida.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La credencial no tiene el scope que exige la operación.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso no existe o la credencial no tiene acceso a ese emisor.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicto de idempotencia o una precondición no cumplida (certificado activo, CSC, emisor activo, estado del documento).",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El body supera el límite configurado; ver `details.max_bytes`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El request o la configuración del emisor no permiten procesarlo; no se aplicó ningún cambio. Ver `code` y `details`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Límite de pedidos superado; reintentar después de `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos a esperar antes de reintentar.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Una dependencia no está disponible; reintentar con backoff.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "KilaApiKey": []
+          }
+        ],
+        "summary": "Nominar factura",
+        "tags": [
+          "events"
         ]
       }
     },

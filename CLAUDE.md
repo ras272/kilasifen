@@ -129,8 +129,8 @@ python -m pytest tests/api tests/application tests/domain tests/infrastructure -
 - Sin `KILA_SIFEN_TEST_DATABASE_URL` los tests de plataforma usan SQLite.
   Apuntándola a PostgreSQL, cada test trabaja en un schema propio; el marcador
   `requires_postgres` identifica los que necesitan ese backend.
-- Referencia medida el 2026-10-08 (Python 3.14, sin
-  `KILA_SIFEN_TEST_DATABASE_URL`, `python -m pytest tests/ -q`): 2139 passed,
+- Referencia medida el 2026-10-14 (Python 3.14, sin
+  `KILA_SIFEN_TEST_DATABASE_URL`, `python -m pytest tests/ -q`): 2176 passed,
   10 skipped (ocho de ellos solo corren contra PostgreSQL). Ya no queda ningún
   xfail. Si el número cambia, que sea por tests agregados o quitados a
   propósito.
@@ -356,8 +356,8 @@ oficial: no son válidos en v150. Los tipos 9 y 10 no tienen muestra porque el
 binding `fe_v141` no los representa (`tests/_muestras.py` registra el motivo
 de cada ausencia). La API tipada
 expone facturas, notas de crédito y notas de débito, más los eventos de
-cancelación e inutilización; el endpoint raw queda reservado a administradores
-de la plataforma.
+cancelación, inutilización y nominación (NT 14); el endpoint raw queda
+reservado a administradores de la plataforma.
 
 ## Tests: convenciones
 
@@ -430,6 +430,9 @@ mantener el mismo comportamiento; se corrigen en commits posteriores):
   de 1000 KB son decisiones NO DETERMINADO registradas en
   `docs/normativa/matriz.md`.
 - El único binding `RDe` tiene el layout v141 (sin `dSisFact`).
+- El binding `TrGeveNom` del evento de nominación conserva tipos v141
+  (`iTipIDRec` hasta 5, `dDesPaisRe` hasta 30): la plataforma valida ese
+  evento contra el XSD como texto, sin pasar por el binding.
 - `TransmisionDE.enviar_de(rde, sign=True)` firma sin recalcular `dCarQR`,
   que depende del `DigestValue` de la firma; la plataforma no lo usa.
 

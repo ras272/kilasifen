@@ -9,7 +9,9 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SerializerFunctionWrapHandler,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -638,6 +640,15 @@ class BaseFiscalDocumentPayload(FiscalContractModel):
             "solo en PYG. Nunca se redondea una moneda extranjera."
         ),
     )
+    informacion_emisor: str | None = Field(
+        default=None,
+        max_length=3000,
+        description=(
+            "dInfoEmi (B005): información de interés del emisor respecto al DE, "
+            "hasta 3000 caracteres y en una sola línea (el XSD no admite saltos "
+            "de línea). Viaja en el XML firmado y se imprime en el KuDE."
+        ),
+    )
     tipo_transaccion: int | str | None = None
     tipo_impuesto: int | str | None = None
     tipo_contribuyente: int | None = Field(
@@ -716,6 +727,37 @@ class BaseFiscalDocumentPayload(FiscalContractModel):
                 "documents.codigo_seguridad.zero", "codigo_seguridad must not be zero"
             )
         return value
+
+    @field_validator("informacion_emisor")
+    @classmethod
+    def validate_informacion_emisor(cls, value: str | None) -> str | None:
+        """XSD ``tdInfoEmi``: not blank, one line (pattern ``.+``)."""
+
+        if value is None:
+            return None
+        if "\n" in value or "\r" in value:
+            raise FiscalRuleError(
+                "documents.informacion_emisor.line_breaks_not_allowed",
+                "informacion_emisor must be a single line",
+            )
+        value = value.strip()
+        if not value:
+            raise FiscalRuleError(
+                "documents.informacion_emisor.blank",
+                "informacion_emisor cannot be blank",
+            )
+        return value
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_informacion_emisor(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> Any:
+        # Stored contracts compare whole (idempotency): a document without
+        # this field keeps the snapshot it had before the field existed.
+        data = handler(self)
+        if isinstance(data, dict) and data.get("informacion_emisor") is None:
+            data.pop("informacion_emisor", None)
+        return data
 
     @model_validator(mode="after")
     def validate_receiver(self) -> "BaseFiscalDocumentPayload":
@@ -886,11 +928,29 @@ class CreatedDocumentData(BaseModel):
     job: JobResponse
 
 
+class NominationResponse(BaseModel):
+    """Evento de nominación de la factura (NT 14)."""
+
+    event_id: str
+    status: str = Field(
+        description="Estado del evento: `approved` cuando SIFEN lo registró."
+    )
+    receptor: dict[str, Any] | None = Field(
+        description="El receptor nombrado, tal como se envió en la nominación."
+    )
+
+
 class DocumentWithJobData(BaseModel):
     """Documento y su job de emisión, si tiene."""
 
     document: DocumentResponse
     job: JobResponse | None
+    nomination: NominationResponse | None = Field(
+        default=None,
+        description="Sólo en facturas: la nominación aprobada o, si no hay, la "
+        "última pedida. Las notas sobre una factura nominada nombran a este "
+        "receptor (2442).",
+    )
 
 
 class DocumentListData(BaseModel):
@@ -943,6 +1003,11 @@ class KudeContent(BaseModel):
     qr: dict[str, Any] = Field(description="`url` del QR (dCarQR) y `ambiente`.")
     consulta_publica: dict[str, Any] = Field(
         description="`portal_url` de la consulta pública de e-Kuatia."
+    )
+    informacion_emisor: str | None = Field(
+        default=None,
+        description="dInfoEmi (B005) del XML firmado: información de interés "
+        "del emisor respecto al DE.",
     )
     informacion_adicional: str | None
 

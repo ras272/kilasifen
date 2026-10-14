@@ -75,6 +75,7 @@ comprueban recién ahí (ver [Errores y validaciones](#errores-y-validaciones)).
 | `cliente` | Obligatorio | Ver [Receptor](#receptor). |
 | `items` | Obligatorio, de 1 a 1000 | Por ítem, si se omiten: `unidad_medida` 77 (unidad), `afectacion` `gravado` y `tasa` 10. Descuentos por ítem, anticipos y demás campos en la [referencia de la API](/docs/api-reference). |
 | `documento_asociado` | Sin documento asociado | Opcional. En una factura SIFEN sólo admite asociar una nota de remisión o una factura de anticipo (`tipo_transaccion: 9`) de tu emisor (validaciones 2414, 2437 y 2439); KilaSifen no lo controla. |
+| `informacion_emisor` | Sin información | `dInfoEmi` (B005): información de interés del emisor sobre el DE, hasta 3000 caracteres en una sola línea (el XSD no admite saltos de línea: `422 documents.informacion_emisor.line_breaks_not_allowed`). Viaja en el XML firmado y se imprime en el KuDE. Vale también en notas de crédito y débito. |
 | `metadata` | — | Datos libres de tu ERP. Se guardan con el documento y forman parte de la intención idempotente, pero no van al XML. |
 
 ## Emisor

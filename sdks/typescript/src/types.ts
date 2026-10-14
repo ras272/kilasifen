@@ -317,6 +317,12 @@ export interface BaseFiscalDocument {
   condicion?: OperationCondition;
   items: DocumentItem[];
   documento_asociado?: AssociatedDocument | AssociatedDocument[];
+  /**
+   * dInfoEmi (B005): emitter's information of interest about the DE, up to
+   * 3000 characters on a single line. It travels in the signed XML and is
+   * printed on the KuDE.
+   */
+  informacion_emisor?: string;
   metadata?: Record<string, JsonValue>;
 }
 
@@ -417,9 +423,18 @@ export interface Job {
   updated_at: IsoDateTime;
 }
 
+/** Nominacion event of an invoice (NT 14): the approved one, else the newest. */
+export interface Nomination {
+  event_id: string;
+  status: string;
+  receptor: Record<string, JsonValue> | null;
+}
+
 export interface DocumentWithJob {
   document: Document;
   job: Job | null;
+  /** Only on invoices; null when the invoice was never nominated. */
+  nomination?: Nomination | null;
 }
 
 export interface CreatedDocument {
@@ -527,6 +542,16 @@ export interface CreatedEvent {
 
 export interface CancelDocumentInput {
   motivo: string;
+}
+
+/**
+ * Names the receiver of an invoice issued to an innominado (NT 14). The
+ * receptor has the shape of `cliente`; it cannot be innominado (NT 27) nor
+ * B2G, and a taxpayer goes with B2B.
+ */
+export interface NominateDocumentInput {
+  motivo: string;
+  receptor: Customer;
 }
 
 /**

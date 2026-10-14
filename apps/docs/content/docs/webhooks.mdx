@@ -110,6 +110,7 @@ en UTC.
 | `document.queued` | Volvió a la cola sin DTE en SIFEN: el request no salió, o SIFEN respondió `0420`. El mismo DE firmado se reenvía mientras queden intentos. | Estado del documento |
 | `document.reconciliation_required` | Se agotaron los intentos sin saber qué tiene SIFEN para el CDC. | Estado del documento |
 | `document.cancelled` | SIFEN registró la cancelación. | Ver abajo |
+| `document.nominated` | SIFEN registró la nominación de una factura innominada. | `document_id`, `cdc`, `event_id`, `receptor` (tal como se envió) |
 | `numbering.inutilized` | SIFEN registró una inutilización. | `event_id`, `document_type`, `establishment`, `point`, `numero_desde`, `numero_hasta`, `timbrado`, `sifen_protocol`, `document_ids` |
 | `webhook.test` | Lo pediste con `POST …/test`. | `{"test": true, "endpoint_id": "..."}` |
 

@@ -134,6 +134,8 @@ def render_kude_pdf(*, document: Document, emitter: Emitter) -> bytes:
     _section_divider(pdf)
     _draw_items_table(pdf, data)
     _draw_totals_block(pdf, data)
+    if data.get("informacion_emisor"):
+        _draw_informacion_emisor(pdf, data["informacion_emisor"])
     pdf.closing_notice = _CLOSING_NOTICE
 
     raw = pdf.output()
@@ -409,6 +411,22 @@ def _draw_associated_section(pdf: FPDF, data: dict) -> None:
 
     right_bottom = pdf.get_y()
     pdf.set_y(max(left_bottom, right_bottom) + GAP_XS)
+
+
+def _draw_informacion_emisor(pdf: FPDF, text: str) -> None:
+    """B005 dInfoEmi: part of the signed DE, so it may be printed (§13.5)."""
+
+    _section_divider(pdf)
+    top = pdf.get_y()
+    _draw_section_label(
+        pdf, "Información de interés del emisor", x=MARGIN_X, w=CONTENT_W, y=top
+    )
+    pdf.set_xy(MARGIN_X, top + 4)
+    pdf.set_font("Helvetica", "", T_BODY_SMALL)
+    _draw_wrapped(
+        pdf, _safe(text), width=CONTENT_W, line_h=LH_TIGHT, size=T_BODY_SMALL
+    )
+    pdf.set_y(pdf.get_y() + GAP_XS)
 
 
 # ---------- Items table ---------------------------------------------------

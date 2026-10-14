@@ -17,6 +17,7 @@ from kilasifen.application.documents.numbering_service import DocumentNumberingS
 from kilasifen.application.documents.service import DocumentService
 from kilasifen.application.emitters.health import EmitterHealthService
 from kilasifen.application.emitters.service import EmitterService
+from kilasifen.application.events.nominations import NominationLookup
 from kilasifen.application.events.service import EventService
 from kilasifen.application.health.service import ReadinessService
 from kilasifen.application.jobs.service import JobService
@@ -380,7 +381,16 @@ def get_document_service(
         sandbox_policy=SandboxOutcomePolicy(settings.environment),
         raw_payload_policy=require_signable_raw_payload,
         clock=clock,
+        nominations=NominationLookup(SqlAlchemyEventRepository(session)),
     )
+
+
+def get_nomination_lookup(
+    session: Session = Depends(get_db_session),
+) -> NominationLookup:
+    """Read the nominacion of a document."""
+
+    return NominationLookup(SqlAlchemyEventRepository(session))
 
 
 def get_query_service(

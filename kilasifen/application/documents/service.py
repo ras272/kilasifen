@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 from typing import Protocol
 from uuid import uuid4
 
+from kilasifen.application.documents.associated_receiver import (
+    associated_invoice_cdc,
+    require_note_receiver,
+)
 from kilasifen.application.documents.fiscal_preflight import (
     check_emission_date,
     require_emitter_fiscal_identity,
@@ -17,6 +21,7 @@ from kilasifen.application.documents.idempotency import (
 )
 from kilasifen.application.documents.numbering_service import DocumentNumberingService
 from kilasifen.application.emitters.guards import require_active_emitter
+from kilasifen.application.events.nominations import NominationLookup
 from kilasifen.application.jobs.service import JobService
 from kilasifen.application.sandbox.service import SandboxOutcomePolicy
 from kilasifen.domain.common.errors import ConflictError, NotFoundError
@@ -73,6 +78,7 @@ class DocumentService:
         sandbox_policy: SandboxOutcomePolicy | None = None,
         raw_payload_policy: RawDocumentPayloadPolicy | None = None,
         clock: Callable[[], datetime] = paraguay_now,
+        nominations: NominationLookup | None = None,
     ):
         self.document_repository = document_repository
         self.emitter_repository = emitter_repository
@@ -84,6 +90,7 @@ class DocumentService:
         self.sandbox_policy = sandbox_policy or SandboxOutcomePolicy("development")
         self.raw_payload_policy = raw_payload_policy
         self.clock = clock
+        self.nominations = nominations
 
     def create_document(
         self,
@@ -190,6 +197,7 @@ class DocumentService:
         if typed_payload is not None:
             self._require_fiscal_identity(emitter_id, typed_payload)
             fiscal_warnings = check_emission_date(typed_payload, now=self.clock())
+            self._require_note_receiver(emitter_id, document_type, typed_payload)
 
         (
             normalized_payload_snapshot,
@@ -351,6 +359,23 @@ class DocumentService:
             document_type=document_type,
             external_id=external_id,
             cdc=cdc,
+        )
+
+    def _require_note_receiver(
+        self, emitter_id: str, document_type: str, typed_payload: dict
+    ) -> None:
+        """A note on an innominado invoice names its nominated receiver (F73)."""
+
+        if self.nominations is None:
+            return
+        cdc = associated_invoice_cdc(typed_payload)
+        if cdc is None:
+            return
+        require_note_receiver(
+            document_type=document_type,
+            typed_payload=typed_payload,
+            invoice=self.document_repository.get_by_cdc(emitter_id, cdc),
+            nominations=self.nominations,
         )
 
     def _require_fiscal_identity(self, emitter_id: str, typed_payload: dict) -> None:

@@ -61,6 +61,7 @@ def extract_kude_data(*, document: Document, emitter: Emitter) -> dict:
     g_dtip = _required(de, "gDtipDE")
     g_tot = _required(de, "gTotSub")
     g_fuera = root.find(_t("gCamFuFD"))
+    g_ope_de = de.find(_t("gOpeDE"))
 
     cdc_raw = de.attrib.get("Id") or ""
     if len(cdc_raw) != 44:
@@ -111,6 +112,9 @@ def extract_kude_data(*, document: Document, emitter: Emitter) -> dict:
             "totales": totales,
             "qr": {"url": qr_url, "ambiente": ambiente},
             "consulta_publica": {"portal_url": portal_root},
+            "informacion_emisor": (
+                _text(g_ope_de, "dInfoEmi") if g_ope_de is not None else None
+            ),
             "informacion_adicional": None,
         }
     }

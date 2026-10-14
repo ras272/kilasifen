@@ -253,6 +253,7 @@ GET  /v1/emitters/{emitter_id}/documents/{document_id}/kude
 GET  /v1/emitters/{emitter_id}/documents/{document_id}/kude/data
 POST /v1/emitters/{emitter_id}/queries/documents/{document_id}/reconcile
 POST /v1/emitters/{emitter_id}/documents/{document_id}/cancel
+POST /v1/emitters/{emitter_id}/documents/{document_id}/nominate
 POST /v1/emitters/{emitter_id}/inutilizations
 GET  /v1/emitters/{emitter_id}/events/{event_id}
 ```
@@ -274,6 +275,13 @@ es `dTotGralOpe` y `totales.total_general_guaranies` es `dTotalGs` fuera de
 PYG. El `qr.url` es el `dCarQR` del XML, calculado con los valores literales
 del XML firmado (MT v150 §13.8; con un receptor no contribuyente el
 parámetro es `dNumIDRec`).
+
+Nominación usa `{"motivo": "...", "receptor": {...}}`, con `receptor` en la
+forma de `cliente` (sin innominado, NT 27, ni B2G), sobre una factura aprobada
+y no cancelada cuyo receptor es innominado (NT 14). Una NC/ND sobre una factura
+innominada exige su nominación aprobada y nombra al receptor nominado (2442,
+NT 15); si no, `409 documents.documento_asociado.nomination_required` o
+`422 documents.documento_asociado.receptor_not_nominated`.
 
 Cancelación usa `{"motivo": "..."}`; inutilización usa timbrado (del emisor),
 tipo, establecimiento, punto, rango, motivo y `serie` opcional (`dSerieNum`).

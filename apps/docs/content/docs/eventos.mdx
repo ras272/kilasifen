@@ -1,22 +1,23 @@
 ---
-title: Cancelación e inutilización
-description: Cancelá DTE e inutilizá numeración como procesos durables que podés seguir por API y webhooks.
+title: Cancelación, inutilización y nominación
+description: Cancelá DTE, inutilizá numeración y nominá facturas innominadas como procesos durables que podés seguir por API y webhooks.
 icon: Ban
 ---
 
-La v1 cubre los dos eventos del emisor: la cancelación de un DTE y la
-inutilización de numeración. Los eventos del receptor (notificación,
-conformidad, disconformidad, desconocimiento), el de transporte y el de
-nominación no están soportados.
+La v1 cubre tres eventos del emisor: la cancelación de un DTE, la
+inutilización de numeración y la nominación de una factura emitida a un
+receptor innominado. Los eventos del receptor (notificación, conformidad,
+disconformidad, desconocimiento) y el de transporte no están soportados.
 
-Las dos operaciones exigen el scope `fiscal:write`, un emisor activo
+Las tres operaciones exigen el scope `fiscal:write`, un emisor activo
 (`409 emitters.inactive`) y un certificado activo
 (`409 certificates.active_required`). Responden `201` con el `event` y su
 `job` en cola: el request HTTP no espera a SIFEN.
 
 <Callout type="warn" title="El sandbox no se aplica a los eventos">
   `X-Kila-Test-Outcome` sólo existe en la creación de documentos. La
-  cancelación y la inutilización siempre viajan al SIFEN del ambiente
+  cancelación, la inutilización y la nominación siempre viajan al SIFEN del
+  ambiente
   configurado, firmadas con el certificado del emisor. Un documento aprobado
   por el [sandbox](/docs/sandbox) nunca existió en SIFEN: no lo canceles,
   porque el resultado no está determinado.
@@ -60,8 +61,9 @@ respuesta cruda de SIFEN) y su `job` (`attempts`, `error_snapshot`,
 `scheduled_at`). El job también se lee con
 `GET /v1/emitters/{emitter_id}/jobs/{job_id}`, con `tenant:read`.
 
-Cuando SIFEN registra el evento se publica el webhook `document.cancelled` o
-`numbering.inutilized` (ver [Webhooks](/docs/webhooks#tipos-de-evento)). Un
+Cuando SIFEN registra el evento se publica el webhook `document.cancelled`,
+`numbering.inutilized` o `document.nominated` (ver
+[Webhooks](/docs/webhooks#tipos-de-evento)). Un
 evento `rejected`, `failed` o `reconciliation_required` no publica ningún
 webhook: consultá el evento.
 
@@ -167,18 +169,101 @@ la consulta del documento (siConsDE, contenedor `xContEv`). Por eso:
   Antes de un reenvío, en cambio, un contenedor ilegible no frena el envío:
   decide la respuesta al mismo evento firmado (`0600`, o uno de esos códigos).
 - Si el worker se cae durante el envío, el evento queda `submitting` y nada lo
-  retoma solo. Un reintento del administrador no envía nada hasta que pasen 5
-  minutos desde que se guardó el request, y después sigue estas mismas reglas.
+  retoma solo. Un reintento del job no envía nada hasta que pasen 5 minutos
+  desde que se guardó el request, y después sigue estas mismas reglas.
 
-**Resolver un evento `reconciliation_required`.** No hay una ruta pública para
-reintentarlo. Sólo un administrador de la plataforma puede reintentar el job
-(`POST /admin/jobs/{job_id}/retry`, fuera del contrato público), y ese
-reintento hace un único intento más. Mientras tanto, para una cancelación:
+**Resolver un evento `reconciliation_required`.** Reintentá su job con
+`POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry` (scope `fiscal:write`,
+ver [Estados y reintentos](/docs/estados-y-reintentos#reintentar-un-job)):
+hace un único intento más con estas mismas reglas. Para una cancelación,
+además:
 `POST /v1/emitters/{emitter_id}/queries/documents/{document_id}/reconcile`
 (scope `fiscal:write`) deja el documento `cancelled` si `xContEv` muestra la
 cancelación (ver [Consultas](/docs/consultas#consultar-sifen)). El evento
 sigue `reconciliation_required` y no se publica `document.cancelled`, ni
 siquiera cuando un reintento posterior aprueba el evento.
+
+## Nominar una factura
+
+Una factura emitida a un receptor innominado (`tipo_documento_identidad` 5)
+puede nombrar después a su receptor con el evento de nominación (NT 14). Es la
+salida cuando hace falta una nota de crédito o de débito sobre esa factura: una
+nota no puede ser innominada (`1331`, NT 23) y tiene que nombrar al receptor de
+la factura (`2441`, NT 10) o, si la factura fue nominada, al receptor nominado
+(`2442`, NT 15).
+
+```bash
+curl -X POST https://TU_API/v1/emitters/EMITTER_ID/documents/DOCUMENT_ID/nominate \
+  -H "X-API-Key: $KILA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "motivo": "Nominación de la factura a pedido del cliente",
+    "receptor": {
+      "ruc": "44444402-5",
+      "tipo_contribuyente": 2,
+      "razon_social": "CLIENTE EJEMPLO SA"
+    }
+  }'
+```
+
+`receptor` tiene la misma forma que `cliente` en una factura y las mismas
+reglas ([Receptor](/docs/facturas#receptor)), más tres propias de la
+nominación:
+
+- no puede ser innominado (NT 27);
+- no puede ser B2G (`tipo_operacion` 3), ni llevar `compras_publicas`;
+- un contribuyente va con B2B, y un no contribuyente con B2C o B2F (`4475`).
+
+Sigue el mismo ciclo que la cancelación: responde `201` con el `event` y su
+`job`, SIFEN lo registra con `0600` y se publica `document.nominated` con el
+`receptor`. `GET /v1/emitters/{emitter_id}/documents/{document_id}` de la
+factura muestra la nominación en `data.nomination` (`event_id`, `status` y
+`receptor`): la aprobada o, si no hay, la última pedida. La NT 14 no fija un
+plazo para nominar.
+
+La factura no cambia de estado, y su XML firmado sigue diciendo innominado: la
+nominación es un evento aparte que no lo modifica. El KuDE muestra ese XML. Si
+el KuDE de una factura nominada debería mostrar al receptor nominado no está
+determinado.
+
+### Controles de la nominación
+
+| Respuesta | Cuándo |
+| --- | --- |
+| `404 documents.not_found` | El documento no existe o es de otro emisor. |
+| `409 events.nominate.not_a_factura` | No es una factura (SIFEN: `4454`). |
+| `409 events.nominate.document_cancelled` | La factura está cancelada (`4452`). |
+| `409 events.nominate.document_not_approved` | No tiene CDC o no está `approved` ni `approved_with_observation`. |
+| `409 events.nominate.receiver_not_innominado` | El receptor de la factura no es innominado (`4469`). |
+| `409 events.nominate.cancellation_pending` | Una cancelación de la factura todavía puede registrarse (`details.event_ids`). |
+| `409 events.nominate.already_nominated` | La factura ya tiene una nominación aprobada (`4453`). |
+| `409 events.nominate.already_pending` | Otra nominación todavía puede registrarse (`details.event_ids`). |
+| `422 request.validation_failed` | `motivo` o `receptor` inválidos. El código está en `details.errors[].code`, por ejemplo `events.nominate.receptor.innominado_not_allowed` o `events.nominate.receptor.tipo_operacion_not_allowed`. |
+
+### Notas sobre una factura innominada
+
+Al crear una nota de crédito o de débito cuyo `documento_asociado.cdc` es una
+factura innominada de tu emisor creada por las rutas tipadas:
+
+- sin una nominación aprobada responde
+  `409 documents.documento_asociado.nomination_required`, con
+  `details.document_id`, `details.nomination_event_id` y
+  `details.nomination_status`;
+- con la nominación aprobada, el `cliente` de la nota tiene que ser el
+  nominado: el mismo RUC y DV, o el mismo tipo y número de documento. Si no,
+  responde `422 documents.documento_asociado.receptor_not_nominated`, con el
+  receptor esperado en `details.expected`.
+
+KilaSifen no controla que una nota nombre al receptor de una factura nominal
+(`2441`): eso lo valida SIFEN.
+
+### Si la respuesta de SIFEN se pierde
+
+Igual que en la cancelación: después de un intento incierto se consulta el
+CDC, y si `xContEv` muestra la nominación el evento queda `approved` sin
+reenviarse. `4453` («el CDC ya cuenta con un evento previo de nominación»)
+nunca se toma como rechazo por sí solo: se consulta el CDC y, si la nominación
+no aparece, el evento queda `reconciliation_required`.
 
 ## Inutilizar numeración
 

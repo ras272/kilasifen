@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from xml.etree import ElementTree as ET
 
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.documents.receiver import ReceiverIdentity
 
 #: Hora oficial de Paraguay (Ley 7354/2024 Arts. 1-2).
 PARAGUAY_TZ = timezone(timedelta(hours=-3), "PYT")
@@ -40,6 +41,32 @@ def read_de_facts(xml_text: str | None) -> DeFacts:
         signed_at=_paraguay_time(_first_text(root, "dFecFirma")),
         issued_at=_paraguay_time(_first_text(root, "dFeEmiDE")),
         timbrado=_first_text(root, "dNumTim"),
+    )
+
+
+def read_receiver_identity(xml_text: str | None) -> ReceiverIdentity | None:
+    """Receiver (``gDatRec``) of the DE in ``xml_text``, or ``None``."""
+
+    root = _parse(xml_text)
+    if root is None:
+        return None
+    receiver = next(
+        (
+            element
+            for element in root.iter()
+            if isinstance(element.tag, str)
+            and element.tag.rsplit("}", 1)[-1] == "gDatRec"
+        ),
+        None,
+    )
+    if receiver is None:
+        return None
+    return ReceiverIdentity(
+        nature=_int_or_none(_first_text(receiver, "iNatRec")),
+        ruc=_first_text(receiver, "dRucRec"),
+        dv=_first_text(receiver, "dDVRec"),
+        id_type=_int_or_none(_first_text(receiver, "iTipIDRec")),
+        id_number=_first_text(receiver, "dNumIDRec"),
     )
 
 
@@ -97,6 +124,13 @@ def _first_text(root: ET.Element, local_name: str) -> str | None:
         if value:
             return value
     return None
+
+
+def _int_or_none(value: str | None) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except ValueError:
+        return None
 
 
 def _paraguay_time(value: str | None) -> datetime | None:

@@ -21,6 +21,10 @@ reconciled through the CDC before anything else (DECISIONES F70):
   form is NO DETERMINADO), the event is left for an operator
   (``reconciliation_required``) instead of a false ``rejected``.
 
+A nominacion is reconciled the same way (DECISIONES F73): ``xContEv`` lists
+it as ``rGEveNom``, and 4453 (GENFE002b, NT 14: the DTE already holds a
+nominacion) plays the part of 4003.
+
 No service tells whether an inutilization was registered (NO DETERMINADO):
 an answer 4066 to an attempt that follows an uncertain one is left for an
 operator instead of being read as a rejection.
@@ -41,9 +45,13 @@ from kilasifen.domain.common.sifen_results import (
     CANCELLATION_DUPLICATE_CODE,
     CANCELLATION_SUSPECT_CODES,
     INUTILIZATION_OVERLAP_CODE,
+    NOMINATION_DUPLICATE_CODE,
 )
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.domain.events.models import Event
+from kilasifen.domain.events.nomination import (
+    NOMINATION_EVENT_TYPE as DOMAIN_NOMINATION_EVENT_TYPE,
+)
 from kilasifen.domain.jobs.models import Job
 from kilasifen.engine.sdk.errors import SifenError
 from kilasifen.infrastructure.sifen.event import (
@@ -55,6 +63,10 @@ from kilasifen.infrastructure.sifen.query import (
     QUERY_NOT_FOUND_OR_NOT_APPROVED,
     DocumentQueryOutcome,
     SifenQueryGateway,
+)
+from kilasifen.infrastructure.sifen.responses import (
+    CANCELLATION_EVENT_KIND,
+    NOMINATION_EVENT_KIND,
 )
 
 logger = logging.getLogger(__name__)
@@ -80,6 +92,8 @@ EVENT_UNCERTAIN_STATUSES = frozenset(
 
 CANCEL_EVENT_TYPE = "cancel_document"
 INUTILIZATION_EVENT_TYPE = "inutilize_numbers"
+# Defined with its rules in the domain; re-exported next to the others.
+NOMINATION_EVENT_TYPE = DOMAIN_NOMINATION_EVENT_TYPE
 
 #: How long an attempt may still be waiting on SIFEN after its request was
 #: stored. Every SIFEN call runs inside an RQ job, which RQ stops after 180 s
@@ -111,6 +125,63 @@ class EventAttempt:
     @property
     def is_cancellation(self) -> bool:
         return self.event_type == CANCEL_EVENT_TYPE and bool(self.document_cdc)
+
+    @property
+    def is_nomination(self) -> bool:
+        return self.event_type == NOMINATION_EVENT_TYPE and bool(self.document_cdc)
+
+
+@dataclass(frozen=True, slots=True)
+class _ReconciledEvent:
+    """An event read back from ``xContEv`` before it is sent again."""
+
+    kind: str
+    label: str
+    suspect_codes: frozenset[str]
+    duplicate_code: str
+    duplicate_message: str
+    not_found_message: str
+
+
+_CANCELLATION = _ReconciledEvent(
+    kind=CANCELLATION_EVENT_KIND,
+    label="cancellation",
+    suspect_codes=CANCELLATION_SUSPECT_CODES,
+    duplicate_code=CANCELLATION_DUPLICATE_CODE,
+    duplicate_message=(
+        "SIFEN answered 4003 (the DTE already holds this event, MT v150 "
+        "§11.6.1 GEC002b) but siConsDE shows no cancellation in xContEv: the "
+        "cancellation is not read as rejected"
+    ),
+    not_found_message=(
+        "SIFEN answered 0420 for the CDC of an approved document: it may "
+        "already be cancelled (NO DETERMINADO); nothing was sent"
+    ),
+)
+
+_NOMINATION = _ReconciledEvent(
+    kind=NOMINATION_EVENT_KIND,
+    label="nominacion",
+    suspect_codes=frozenset({NOMINATION_DUPLICATE_CODE}),
+    duplicate_code=NOMINATION_DUPLICATE_CODE,
+    duplicate_message=(
+        "SIFEN answered 4453 (the DTE already holds a nominacion, NT 14 "
+        "GENFE002b) but siConsDE shows no nominacion in xContEv: the "
+        "nominacion is not read as rejected"
+    ),
+    not_found_message=(
+        "SIFEN answered 0420 for the CDC of an approved invoice: it may have "
+        "been cancelled (NO DETERMINADO); nothing was sent"
+    ),
+)
+
+
+def _reconciled_event(attempt: "EventAttempt") -> _ReconciledEvent | None:
+    if attempt.is_cancellation:
+        return _CANCELLATION
+    if attempt.is_nomination:
+        return _NOMINATION
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -366,13 +437,14 @@ def run_event_attempt(
 ) -> EventAttemptResult:
     """Run the SIFEN step of one attempt; every failure becomes a result.
 
-    A cancellation is reconciled through its CDC before a resend that
-    follows an uncertain attempt and before a suspicious rejection is
-    believed (DECISIONES F70).
+    A cancellation (DECISIONES F70) or a nominacion (F73) is reconciled
+    through its CDC before a resend that follows an uncertain attempt and
+    before a suspicious rejection is believed.
     """
 
-    if attempt.is_cancellation and attempt.after_uncertain_attempt:
-        settled = _registered_cancellation(query_gateway, attempt, answer=None)
+    reconciled = _reconciled_event(attempt)
+    if reconciled is not None and attempt.after_uncertain_attempt:
+        settled = _registered_event(query_gateway, attempt, reconciled, answer=None)
         if settled is not None:
             return settled
 
@@ -380,9 +452,9 @@ def run_event_attempt(
     if not isinstance(result, EventAnswered) or result.outcome.status != "rejected":
         return result
     code = result.outcome.result_code
-    if attempt.is_cancellation and code in CANCELLATION_SUSPECT_CODES:
-        settled = _registered_cancellation(
-            query_gateway, attempt, answer=result.outcome
+    if reconciled is not None and code in reconciled.suspect_codes:
+        settled = _registered_event(
+            query_gateway, attempt, reconciled, answer=result.outcome
         )
         return settled if settled is not None else result
     if (
@@ -433,23 +505,26 @@ def send_event_attempt(
     return EventAnswered(outcome)
 
 
-def _registered_cancellation(
+def _registered_event(
     query_gateway: SifenQueryGateway | None,
     attempt: EventAttempt,
+    reconciled: _ReconciledEvent,
     *,
     answer: EventSubmissionOutcome | None,
 ) -> EventAttemptResult | None:
-    """Query the CDC and settle the cancellation, if its answer allows.
+    """Query the CDC and settle the event, if its answer allows.
 
     Returns ``None`` when the stored event may be sent (``answer is None``)
     or the rejection ``answer`` believed: SIFEN holds the DTE and
-    ``xContEv`` shows no cancellation. A rejection is never believed when
-    that cannot be read, nor when it is 4003 (DECISIONES F00, F70).
+    ``xContEv`` shows no such event. A rejection is never believed when that
+    cannot be read, nor when it is the duplicate answer (4003 for a
+    cancellation, 4453 for a nominacion; DECISIONES F00, F70, F73).
     """
 
+    label = reconciled.label
     if query_gateway is None:
         return EventUnresolved(
-            message="no CDC query available to confirm the cancellation",
+            message=f"no CDC query available to confirm the {label}",
             answer=answer,
         )
     cdc = attempt.document_cdc or ""
@@ -480,34 +555,30 @@ def _registered_cancellation(
             if answer is None:
                 # xContenDE could not be read (its form is NO DETERMINADO).
                 # The same signed event travels again: 0600 settles it, and
-                # the answer a registered one gets (4003, or another code of
-                # GEC002) comes back here and is never believed.
+                # the answer a registered one gets (the duplicate code, or
+                # another of its group) comes back here and is never believed.
                 return None
             return EventUnresolved(
                 message=(
                     f"SIFEN answered {answer.result_code} and the CDC is a DTE, "
                     "but xContenDE could not be read (its form is NO "
-                    "DETERMINADO): the cancellation may already be registered"
+                    f"DETERMINADO): the {label} may already be registered"
                 ),
                 query=query,
                 answer=answer,
             )
-        registered = query.container.cancellation_for(cdc)
+        registered = query.container.event_for(reconciled.kind, cdc)
         if registered is not None:
             return EventFoundRegistered(
                 query=query,
                 protocol=registered.protocol,
                 answer=answer,
             )
-        if answer is not None and answer.result_code == CANCELLATION_DUPLICATE_CODE:
-            # GEC002b 4003 (MT v150 §11.6.1 p. 134): SIFEN says the DTE already
-            # holds this event although xContEv does not show it.
+        if answer is not None and answer.result_code == reconciled.duplicate_code:
+            # SIFEN says the DTE already holds this event although xContEv
+            # does not show it.
             return EventUnresolved(
-                message=(
-                    "SIFEN answered 4003 (the DTE already holds this event, MT "
-                    "v150 §11.6.1 GEC002b) but siConsDE shows no cancellation "
-                    "in xContEv: the cancellation is not read as rejected"
-                ),
+                message=reconciled.duplicate_message,
                 query=query,
                 answer=answer,
             )
@@ -515,10 +586,7 @@ def _registered_cancellation(
     if query.status == QUERY_NOT_FOUND_OR_NOT_APPROVED:
         # Whether a cancelled DTE answers 0420 or 0422 is NO DETERMINADO.
         return EventUnresolved(
-            message=(
-                "SIFEN answered 0420 for the CDC of an approved document: it may "
-                "already be cancelled (NO DETERMINADO); nothing was sent"
-            ),
+            message=reconciled.not_found_message,
             query=query,
             answer=answer,
         )
