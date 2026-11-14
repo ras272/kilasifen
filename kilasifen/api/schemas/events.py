@@ -14,6 +14,22 @@ from kilasifen.engine.sdk.catalogos import descripcion_departamento, descripcion
 from kilasifen.engine.sdk.fiscal import calculate_mod11_dv
 
 
+def _event_motive(value: str) -> str:
+    """Refuse here what the event builder would refuse after the request passed."""
+
+    if any(char in value for char in "\r\n\t"):
+        raise FiscalRuleError(
+            "events.invalid_motivo_whitespace",
+            "motivo cannot contain line breaks or tabs",
+        )
+    if len(value.strip()) < 5:
+        raise FiscalRuleError(
+            "events.invalid_motivo_length",
+            "motivo needs at least 5 characters besides surrounding spaces",
+        )
+    return value
+
+
 class EventCreateRequest(BaseModel):
     """Evento raw (deprecado, sólo `platform:admin`)."""
 
@@ -25,7 +41,17 @@ class EventCreateRequest(BaseModel):
 class CancelDocumentRequest(BaseModel):
     """Cancelación de un DTE aprobado."""
 
-    motivo: str = Field(min_length=5, max_length=500)
+    motivo: str = Field(
+        min_length=5,
+        max_length=500,
+        description="mOtEve: motivo de la cancelación (5 a 500 caracteres, sin "
+        "saltos de línea).",
+    )
+
+    @field_validator("motivo")
+    @classmethod
+    def validate_motivo(cls, value: str) -> str:
+        return _event_motive(value)
 
 
 class NominateDocumentRequest(BaseModel):
@@ -49,12 +75,7 @@ class NominateDocumentRequest(BaseModel):
     @field_validator("motivo")
     @classmethod
     def validate_motivo(cls, value: str) -> str:
-        if any(char in value for char in "\r\n\t"):
-            raise FiscalRuleError(
-                "events.invalid_motivo_whitespace",
-                "motivo cannot contain line breaks or tabs",
-            )
-        return value
+        return _event_motive(value)
 
     @model_validator(mode="after")
     def validate_receptor(self) -> "NominateDocumentRequest":
@@ -98,7 +119,12 @@ class InutilizeRequest(BaseModel):
     point: str
     numero_desde: int = Field(ge=1)
     numero_hasta: int = Field(ge=1)
-    motivo: str = Field(min_length=5, max_length=500)
+    motivo: str = Field(
+        min_length=5,
+        max_length=500,
+        description="mOtEve: motivo de la inutilización (5 a 500 caracteres, sin "
+        "saltos de línea).",
+    )
     serie: str | None = Field(
         default=None,
         pattern=r"^[A-Z]{2}$",
@@ -115,6 +141,11 @@ class InutilizeRequest(BaseModel):
         if parsed < 0 or parsed > 999:
             raise ValueError("must be within 000..999")
         return f"{parsed:03d}"
+
+    @field_validator("motivo")
+    @classmethod
+    def validate_motivo(cls, value: str) -> str:
+        return _event_motive(value)
 
 class EventResponse(BaseModel):
     """Evento fiscal con su estado y la respuesta del SIFEN."""

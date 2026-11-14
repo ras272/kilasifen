@@ -818,6 +818,69 @@ def test_the_series_must_be_two_capital_letters(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+_UNUSABLE_MOTIVES = pytest.mark.parametrize(
+    ("motivo", "code"),
+    [
+        ("Numeros que no\nse van a usar", "events.invalid_motivo_whitespace"),
+        ("Numeros que no\tse van a usar", "events.invalid_motivo_whitespace"),
+        ("  ab   ", "events.invalid_motivo_length"),
+    ],
+    ids=["line-break", "tab", "too-short-once-trimmed"],
+)
+
+
+def _validation_codes(response) -> list[str]:
+    errors = (response.json()["error"].get("details") or {}).get("errors") or []
+    return [entry.get("code") for entry in errors]
+
+
+@_UNUSABLE_MOTIVES
+def test_a_cancellation_motive_the_event_cannot_carry_is_refused(
+    client: TestClient, motivo: str, code: str
+) -> None:
+    response = client.post(
+        "/v1/emitters/emitter-1/documents/doc-fe-recent/cancel",
+        headers={"X-API-Key": API_KEY},
+        json={"motivo": motivo},
+    )
+
+    assert response.status_code == 422
+    assert code in _validation_codes(response)
+
+
+@_UNUSABLE_MOTIVES
+def test_an_inutilization_motive_the_event_cannot_carry_is_refused(
+    client: TestClient, motivo: str, code: str
+) -> None:
+    response = _inutilize(client, motivo=motivo)
+
+    assert response.status_code == 422
+    assert code in _validation_codes(response)
+
+
+def test_a_definitively_rejected_document_is_not_requeued(client: TestClient) -> None:
+    """Its job would never run again, and a queued job blocks the inutilization."""
+
+    retry = client.post(
+        "/v1/emitters/emitter-1/jobs/job-doc-num-rejected/retry",
+        headers={"X-API-Key": API_KEY},
+    )
+
+    assert retry.status_code == 409
+    assert retry.json()["error"]["code"] == "jobs.retry_not_allowed"
+    assert _inutilize(client).status_code == 201
+
+
+def test_a_locally_failed_document_is_still_requeued(client: TestClient) -> None:
+    retry = client.post(
+        "/v1/emitters/emitter-1/jobs/job-doc-num-failed/retry",
+        headers={"X-API-Key": API_KEY},
+    )
+
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["data"]["job"]["status"] == "queued"
+
+
 def test_cancel_is_queued_then_worker_applies_approved_outcome(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

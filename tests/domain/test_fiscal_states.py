@@ -1,6 +1,7 @@
 import pytest
 
 from kilasifen.domain.common.fiscal_states import (
+    document_is_beyond_retry,
     job_status_for_document,
     normalize_document_status,
     require_document_transition,
@@ -82,3 +83,31 @@ def test_terminal_exits_allowed_by_the_regulation(current: str, target: str) -> 
 def test_terminal_exits_the_regulation_forbids(current: str, target: str) -> None:
     with pytest.raises(ValueError, match="invalid terminal document transition"):
         require_document_transition(current, target)
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["approved", "approved_with_observation", "rejected", "cancelled", "inutilized"],
+)
+def test_no_attempt_changes_a_document_with_a_final_answer(status: str) -> None:
+    assert document_is_beyond_retry(status, retryable_server_error=False)
+
+
+@pytest.mark.parametrize(
+    ("status", "retryable_server_error"),
+    [
+        ("queued", False),
+        ("retry_pending", False),
+        ("reconciliation_required", False),
+        # A locally failed document runs again once its job is queued.
+        ("failed", False),
+        # DECISIONES F64: a rejection by a SIFEN server failure travels again.
+        ("rejected", True),
+    ],
+)
+def test_pending_failed_and_server_rejected_documents_take_another_attempt(
+    status: str, retryable_server_error: bool
+) -> None:
+    assert not document_is_beyond_retry(
+        status, retryable_server_error=retryable_server_error
+    )

@@ -611,8 +611,10 @@ export interface WebhookEndpointCreateInput {
   secret: string;
   /**
    * Event types to receive; omitted, all of them. Matched exactly or by a
-   * `.*` prefix: `*`, `document.*`, `document.<status>`, `document.updated`
-   * and `webhook.test`. A misspelled type is accepted and never matches.
+   * `.*` prefix: `*`, `document.*`, `document.<status>`, `document.nominated`,
+   * `numbering.inutilized` (an inutilization does not arrive under
+   * `document.*`) and `webhook.test`. A misspelled type is accepted and never
+   * matches.
    */
   event_subscriptions?: string[] | null;
   retry_policy?: WebhookRetryPolicy | null;

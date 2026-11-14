@@ -26,7 +26,7 @@ TAG_METADATA = {
         "Documentos",
         "Facturas, notas de crédito y de débito, XML y KuDE.",
     ),
-    "events": ("Eventos", "Cancelación e inutilización asíncronas."),
+    "events": ("Eventos", "Cancelación, nominación e inutilización asíncronas."),
     "queries": ("Consultas", "Consultas de documentos y RUC en SIFEN."),
     "jobs": ("Jobs", "Seguimiento de procesos asíncronos."),
     "webhooks": ("Webhooks", "Endpoints, entregas firmadas y replay."),

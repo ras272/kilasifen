@@ -9,6 +9,7 @@ from kilasifen.api.deps import (
     require_emitter_read,
     require_fiscal_write,
 )
+from kilasifen.api.errors import error_responses
 from kilasifen.api.schemas.common import Pagination
 from kilasifen.api.schemas.jobs import (
     JobData,
@@ -54,8 +55,12 @@ def get_job(
         "corren dos intentos a la vez: si el job sigue corriendo, vale lo que "
         "decida esa corrida (si termina en `failed`, se puede volver a pedir); "
         "si su worker se cayó, el job vuelve a correr cuando la cola da por "
-        "muerta esa corrida, en unos minutos. Un job `succeeded` responde `409`."
+        "muerta esa corrida, en unos minutos. Responde `409` "
+        "(`jobs.retry_not_allowed`) un job `succeeded` y el de un documento que "
+        "ya no admite intentos: aprobado, cancelado, inutilizado o rechazado en "
+        "firme por el SIFEN."
     ),
+    responses=error_responses(409),
 )
 def retry_job(
     emitter_id: str,

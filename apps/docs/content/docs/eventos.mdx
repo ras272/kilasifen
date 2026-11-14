@@ -76,8 +76,9 @@ curl -X POST https://TU_API/v1/emitters/EMITTER_ID/documents/DOCUMENT_ID/cancel 
   -d '{"motivo":"Error en los datos de la operación"}'
 ```
 
-`motivo` lleva de 5 a 500 caracteres. El documento pasa a `cancelled`
-solamente cuando SIFEN registra el evento. Desde entonces
+`motivo` lleva de 5 a 500 caracteres, en una sola línea (sin saltos de línea
+ni tabulaciones). El documento pasa a `cancelled` solamente cuando SIFEN
+registra el evento. Desde entonces
 `GET …/kude` responde `409 documents.kude_not_available`, porque un DTE
 cancelado no tiene validez tributaria (Decreto 872/2023, Art. 30). Si
 necesitás el KuDE como copia de archivo, descargalo antes de cancelar. El XML
@@ -100,7 +101,7 @@ firmado sigue disponible en `GET …/xml`.
 | `409 events.cancel.already_pending` | Otra cancelación del mismo documento todavía puede registrarse (`details.event_ids`). |
 | `409 events.cancel.deadline_exceeded` | Venció el plazo (ver abajo). |
 | `409 events.cancel.child_dte_not_cancelled` | Hay documentos asociados que hay que cancelar antes (`details.child_cdcs`). |
-| `422 request.validation_failed` | `motivo` tiene menos de 5 o más de 500 caracteres. |
+| `422 request.validation_failed` | `motivo` tiene menos de 5 o más de 500 caracteres, o trae saltos de línea o tabulaciones. |
 
 **Una cancelación a la vez.** Una segunda solicitud sería rechazada como
 duplicada (`4003`), así que se bloquea mientras otra cancelación del documento
@@ -280,7 +281,7 @@ curl -X POST https://TU_API/v1/emitters/EMITTER_ID/inutilizations \
 | `document_type` | `factura`, `autofactura`, `nota_credito`, `nota_debito` o `nota_remision`. |
 | `establishment`, `point` | De 0 a 999; se normalizan a 3 dígitos (`"1"` pasa a `"001"`). |
 | `numero_desde`, `numero_hasta` | Desde 1. `numero_hasta` no puede ser menor que `numero_desde` (`422 events.inutilize.invalid_range`), y el rango admite hasta 1000 números (`422 events.inutilize.range_too_large`). |
-| `motivo` | De 5 a 500 caracteres. |
+| `motivo` | De 5 a 500 caracteres, en una sola línea (sin saltos de línea ni tabulaciones). |
 | `serie` | Opcional: dos letras mayúsculas (`dSerieNum`), sólo si la numeración se reinició con serie (NT 10). |
 
 El contrato también acepta `fe_exportacion`, `fe_importacion` y

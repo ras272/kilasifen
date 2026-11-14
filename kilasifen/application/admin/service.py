@@ -12,6 +12,7 @@ from kilasifen.application.emitters.service import EmitterService
 from kilasifen.application.jobs.service import JobService
 from kilasifen.domain.certificates.models import Certificate
 from kilasifen.domain.common.errors import ConflictError
+from kilasifen.domain.common.fiscal_states import document_is_beyond_retry
 from kilasifen.domain.documents.models import Document
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.domain.jobs.models import Job
@@ -253,7 +254,7 @@ class AdminConsoleService:
             "webhook.deliver",
         }:
             raise ConflictError("jobs.retry_unsupported")
-        if job.status == "succeeded":
+        if job.status == "succeeded" or self._document_is_beyond_retry(job):
             raise ConflictError("jobs.retry_not_allowed")
         if not job.emitter_id:
             raise ConflictError("jobs.emitter_context_required")
@@ -272,6 +273,17 @@ class AdminConsoleService:
         saved = self.job_repository.save(retry_job)
         self._enqueue_retry(saved)
         return saved
+
+    def _document_is_beyond_retry(self, job: Job) -> bool:
+        """Whether the worker would drop the retry and leave the job queued."""
+
+        if job.job_type != "document.emit" or not job.related_entity_id:
+            return False
+        document = self.document_repository.get(job.related_entity_id)
+        return document is not None and document_is_beyond_retry(
+            document.internal_status,
+            retryable_server_error=document.retryable_server_error,
+        )
 
     def _enqueue_retry(self, job: Job) -> None:
         if not self.database_url or not self.encryption_key:

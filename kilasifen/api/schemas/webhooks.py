@@ -21,9 +21,10 @@ _EVENT_SUBSCRIPTIONS_DESCRIPTION = (
     "Tipos de evento a recibir; sin valor, todos. Se compara por igualdad o "
     "por prefijo con `.*`: `*`, `document.*`, `document.<estado>` "
     "(`approved`, `approved_with_observation`, `rejected`, `failed`, "
-    "`submitted`, `queued`, `retry_pending`, `reconciliation_required`, "
-    "`cancelled`, `inutilized`), `document.updated` y `webhook.test`. Un "
-    "tipo mal escrito no se rechaza: nunca recibe entregas."
+    "`queued`, `retry_pending`, `reconciliation_required`, `cancelled`), "
+    "`document.nominated`, `numbering.inutilized` (la inutilización no llega "
+    "bajo `document.*`) y `webhook.test`. Un tipo mal escrito no se rechaza: "
+    "nunca recibe entregas."
 )
 
 

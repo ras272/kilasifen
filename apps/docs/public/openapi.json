@@ -224,6 +224,7 @@
         "description": "Cancelación de un DTE aprobado.",
         "properties": {
           "motivo": {
+            "description": "mOtEve: motivo de la cancelación (5 a 500 caracteres, sin saltos de línea).",
             "maxLength": 500,
             "minLength": 5,
             "title": "Motivo",
@@ -3826,6 +3827,7 @@
             "type": "string"
           },
           "motivo": {
+            "description": "mOtEve: motivo de la inutilización (5 a 500 caracteres, sin saltos de línea).",
             "maxLength": 500,
             "minLength": 5,
             "title": "Motivo",
@@ -6334,7 +6336,7 @@
                 "type": "null"
               }
             ],
-            "description": "Tipos de evento a recibir; sin valor, todos. Se compara por igualdad o por prefijo con `.*`: `*`, `document.*`, `document.<estado>` (`approved`, `approved_with_observation`, `rejected`, `failed`, `submitted`, `queued`, `retry_pending`, `reconciliation_required`, `cancelled`, `inutilized`), `document.updated` y `webhook.test`. Un tipo mal escrito no se rechaza: nunca recibe entregas.",
+            "description": "Tipos de evento a recibir; sin valor, todos. Se compara por igualdad o por prefijo con `.*`: `*`, `document.*`, `document.<estado>` (`approved`, `approved_with_observation`, `rejected`, `failed`, `queued`, `retry_pending`, `reconciliation_required`, `cancelled`), `document.nominated`, `numbering.inutilized` (la inutilización no llega bajo `document.*`) y `webhook.test`. Un tipo mal escrito no se rechaza: nunca recibe entregas.",
             "title": "Event Subscriptions"
           },
           "retry_policy": {
@@ -6533,7 +6535,7 @@
                 "type": "null"
               }
             ],
-            "description": "Tipos de evento a recibir; sin valor, todos. Se compara por igualdad o por prefijo con `.*`: `*`, `document.*`, `document.<estado>` (`approved`, `approved_with_observation`, `rejected`, `failed`, `submitted`, `queued`, `retry_pending`, `reconciliation_required`, `cancelled`, `inutilized`), `document.updated` y `webhook.test`. Un tipo mal escrito no se rechaza: nunca recibe entregas.",
+            "description": "Tipos de evento a recibir; sin valor, todos. Se compara por igualdad o por prefijo con `.*`: `*`, `document.*`, `document.<estado>` (`approved`, `approved_with_observation`, `rejected`, `failed`, `queued`, `retry_pending`, `reconciliation_required`, `cancelled`), `document.nominated`, `numbering.inutilized` (la inutilización no llega bajo `document.*`) y `webhook.test`. Un tipo mal escrito no se rechaza: nunca recibe entregas.",
             "title": "Event Subscriptions"
           },
           "is_active": {
@@ -12480,7 +12482,7 @@
     },
     "/v1/emitters/{emitter_id}/jobs/{job_id}/retry": {
       "post": {
-        "description": "Vuelve a encolar un job de documento, evento o webhook del emisor que no terminó bien: `failed`, trabado en `queued` o `processing` (por ejemplo, porque se cayó el worker) o con un reintento programado. Es el mismo reintento del operador en la consola y responde el job en `queued`. El worker aplica las reglas de siempre: si el documento pudo llegar al SIFEN, consulta el CDC antes de decidir y sólo reenvía el mismo XML firmado, así que reintentar no duplica el documento. Nunca corren dos intentos a la vez: si el job sigue corriendo, vale lo que decida esa corrida (si termina en `failed`, se puede volver a pedir); si su worker se cayó, el job vuelve a correr cuando la cola da por muerta esa corrida, en unos minutos. Un job `succeeded` responde `409`.\n\n**Scope:** `fiscal:write` (también `platform:admin`).",
+        "description": "Vuelve a encolar un job de documento, evento o webhook del emisor que no terminó bien: `failed`, trabado en `queued` o `processing` (por ejemplo, porque se cayó el worker) o con un reintento programado. Es el mismo reintento del operador en la consola y responde el job en `queued`. El worker aplica las reglas de siempre: si el documento pudo llegar al SIFEN, consulta el CDC antes de decidir y sólo reenvía el mismo XML firmado, así que reintentar no duplica el documento. Nunca corren dos intentos a la vez: si el job sigue corriendo, vale lo que decida esa corrida (si termina en `failed`, se puede volver a pedir); si su worker se cayó, el job vuelve a correr cuando la cola da por muerta esa corrida, en unos minutos. Responde `409` (`jobs.retry_not_allowed`) un job `succeeded` y el de un documento que ya no admite intentos: aprobado, cancelado, inutilizado o rechazado en firme por el SIFEN.\n\n**Scope:** `fiscal:write` (también `platform:admin`).",
         "operationId": "retry_job_v1_emitters__emitter_id__jobs__job_id__retry_post",
         "parameters": [
           {
@@ -12566,6 +12568,24 @@
               }
             },
             "description": "El recurso no existe o la credencial no tiene acceso a ese emisor.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicto de idempotencia o una precondición no cumplida (certificado activo, CSC, emisor activo, estado del documento).",
             "headers": {
               "X-Correlation-ID": {
                 "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
@@ -15709,7 +15729,7 @@
       "x-displayName": "Emisores"
     },
     {
-      "description": "Cancelación e inutilización asíncronas.",
+      "description": "Cancelación, nominación e inutilización asíncronas.",
       "name": "events",
       "x-displayName": "Eventos"
     },

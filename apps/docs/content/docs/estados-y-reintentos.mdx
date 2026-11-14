@@ -69,6 +69,9 @@ mismo que hace un operador desde la consola de administración (`/admin`).
 - Responde `200` con el job en `queued`.
 - Un job `succeeded` responde `409 jobs.retry_not_allowed`, y uno de un
   emisor desactivado, `409 emitters.inactive`.
+- También responde `409 jobs.retry_not_allowed` el job de un documento que
+  ya no admite intentos: aprobado, cancelado, inutilizado o rechazado en
+  firme por SIFEN. El job queda como estaba, con su `error_snapshot`.
 - Un emisor o un job que no son tuyos responden `404`.
 
 Reintentar no duplica el documento. Si el DE pudo llegar a SIFEN, el intento

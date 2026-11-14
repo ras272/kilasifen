@@ -84,6 +84,24 @@ def job_status_for_document(document_status: str) -> str:
     return "retry_scheduled"
 
 
+def document_is_beyond_retry(
+    document_status: str, *, retryable_server_error: bool
+) -> bool:
+    """Tell whether no attempt can change the document, however its job stands.
+
+    Two terminal states still take an attempt: ``failed``, once its job is
+    queued again, and a rejection by a SIFEN server failure, which travels
+    again (DECISIONES F64). A job queued for any other terminal document is
+    dropped by the worker and would stay ``queued`` for good.
+    """
+
+    if document_status not in DOCUMENT_TERMINAL_STATUSES:
+        return False
+    if document_status == "failed":
+        return False
+    return not (document_status == "rejected" and retryable_server_error)
+
+
 def require_document_transition(current: str, target: str) -> str:
     """Reject changes away from a terminal fiscal state the rules do not allow."""
 

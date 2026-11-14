@@ -106,8 +106,10 @@ def get_api_key_principal(
     with session_scope(request.app.state.session_factory) as session:
         repository = SqlAlchemyApiKeyRepository(session)
         matched_position: int | None = None
+        # Bytes, not str: compare_digest raises on a non-ASCII string.
+        supplied_key = x_api_key.encode("utf-8")
         for position, bootstrap_key in enumerate(settings.api_keys):
-            matched = hmac.compare_digest(x_api_key, bootstrap_key)
+            matched = hmac.compare_digest(supplied_key, bootstrap_key.encode("utf-8"))
             if matched and matched_position is None:
                 matched_position = position
         if matched_position is not None:

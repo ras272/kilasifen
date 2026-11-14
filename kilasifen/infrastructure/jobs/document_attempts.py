@@ -41,6 +41,7 @@ from kilasifen.domain.common.fiscal_states import (
     DOCUMENT_POSSIBLY_RECEIVED_STATUSES,
     DOCUMENT_SUBMITTING_STATUS,
     DOCUMENT_TERMINAL_STATUSES,
+    document_is_beyond_retry,
     job_status_for_document,
 )
 from kilasifen.domain.common.sifen_results import (
@@ -115,13 +116,16 @@ def is_finished(document: Document, job: Job) -> bool:
     job is scheduled or queued again (DECISIONES F64).
     """
 
-    if document.internal_status not in DOCUMENT_TERMINAL_STATUSES:
-        return False
+    if document_is_beyond_retry(
+        document.internal_status,
+        retryable_server_error=document.retryable_server_error,
+    ):
+        return True
     if document.internal_status == "failed":
         return job.status != "queued"
     if _rejected_by_server_failure(document):
         return job.status not in {"queued", "retry_scheduled"}
-    return True
+    return False
 
 
 def start_attempt(job: Job, *, worker_correlation_id: str | None) -> Job:

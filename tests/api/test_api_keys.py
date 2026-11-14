@@ -45,6 +45,15 @@ def test_protected_endpoint_rejects_invalid_api_key(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "auth.invalid_api_key"
 
 
+def test_a_key_with_non_ascii_bytes_is_invalid_not_a_server_error(
+    client: TestClient,
+) -> None:
+    response = client.get("/v1/auth/check", headers={"X-API-Key": b"clave-\xe9"})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "auth.invalid_api_key"
+
+
 def test_protected_endpoint_accepts_valid_api_key(client: TestClient) -> None:
     response = client.get("/v1/auth/check", headers={"X-API-Key": "secret-key"})
 

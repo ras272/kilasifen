@@ -609,6 +609,31 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Fixed
 
+- `POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry` (y el reintento de la
+  consola) ya no vuelve a encolar el job de un documento que no admite más
+  intentos: aprobado, cancelado, inutilizado o rechazado en firme por el
+  SIFEN. Responde `409 jobs.retry_not_allowed` y deja el job como estaba.
+  Antes respondía `200`, borraba el `error_snapshot` y el worker descartaba
+  el job sin cerrarlo: quedaba `queued` para siempre y, por estar en cola,
+  el número del documento rechazado ya no se podía inutilizar
+  (`409 events.inutilize.range_already_used`) y, si era una nota, tampoco se
+  podía cancelar la factura a la que estaba asociada. La ruta declara ahora el
+  `409` en el contrato OpenAPI.
+- Un `motivo` de cancelación o de inutilización con saltos de línea o
+  tabulaciones, o con menos de 5 caracteres sin contar los espacios de los
+  extremos, responde `422 request.validation_failed` (con
+  `events.invalid_motivo_whitespace` o `events.invalid_motivo_length` en
+  `details.errors[].code`). Antes pasaba la validación y fallaba al armar el
+  evento, con `500 server.internal_error`. La nominación ya rechazaba los
+  saltos de línea; ahora también el motivo en blanco.
+- Una `X-API-Key` con caracteres fuera de ASCII responde
+  `401 auth.invalid_api_key`. Antes la comparación con las claves bootstrap
+  lanzaba `TypeError` y la solicitud terminaba en `500`, sin autenticarse.
+- La descripción de `event_subscriptions` en el contrato OpenAPI nombra los
+  tipos que la plataforma emite: suma `document.nominated` y
+  `numbering.inutilized` (la inutilización no llega bajo `document.*`) y quita
+  `document.submitted`, `document.inutilized` y `document.updated`, que ningún
+  flujo publica.
 - Las consultas al SIFEN de la API (RUC y CDC) ya no retienen su transacción
   ni su conexión a la base mientras el SIFEN responde: una ráfaga de
   autocompletados de RUC podía agotar el pool (15 conexiones por proceso) y
