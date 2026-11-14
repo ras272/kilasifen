@@ -7,4 +7,10 @@ import { registerDefault } from 'fumadocs-openapi/requests/generators/all';
 const codeUsages = createCodeUsageGeneratorRegistry();
 registerDefault(codeUsages);
 
-export const OpenAPIPage = createOpenAPIPage({ codeUsages });
+// The playground stays off: it would ask for the private X-API-Key on a public
+// site and keep it in localStorage, and the contract declares no server to
+// send the request to.
+export const OpenAPIPage = createOpenAPIPage({
+  codeUsages,
+  playground: { enabled: false },
+});

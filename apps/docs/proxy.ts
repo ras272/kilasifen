@@ -25,3 +25,9 @@ export default function proxy(request: NextRequest) {
   }
   return NextResponse.next();
 }
+
+// Only the docs routes negotiate markdown. Without a matcher the proxy runs
+// on every request, static assets included.
+export const config = {
+  matcher: ['/docs/:path*', '/docs.md'],
+};

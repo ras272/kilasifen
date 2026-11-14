@@ -15,6 +15,10 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+// Every docs page is prerendered: an unknown path answers the static 404
+// instead of rendering the layout on demand.
+export const dynamicParams = false;
+
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
   const page = source.getPage(params.slug);

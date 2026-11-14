@@ -2,6 +2,9 @@ import { getLLMText, getPageMarkdownUrl, source } from '@/lib/source';
 import { notFound } from 'next/navigation';
 
 export const revalidate = false;
+// Only the prerendered pages exist: any other path answers 404 without
+// running the handler.
+export const dynamicParams = false;
 
 export async function GET(
   _request: Request,

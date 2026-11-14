@@ -5,6 +5,9 @@ import { notFound } from 'next/navigation';
 import { ImageResponse } from 'next/og';
 
 export const revalidate = false;
+// Only the prerendered images exist: any other path answers 404 without
+// rendering a new image on demand.
+export const dynamicParams = false;
 
 export async function GET(
   _request: Request,
