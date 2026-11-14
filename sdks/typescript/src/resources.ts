@@ -33,19 +33,13 @@ export class FacturasResource {
   create(
     emitterId: string,
     input: FacturaCreateInput,
-    options: CreateOptions = {},
+    options: CreateOptions,
   ): Promise<KilaResponse<CreatedDocument>> {
-    const idempotencyKey = options.idempotencyKey;
-    return this.http.json<CreatedDocument>(
+    return createDocument(
+      this.http,
       `/v1/emitters/${segment(emitterId, "emitterId")}/documents/facturas`,
-      {
-        method: "POST",
-        body: idempotencyKey
-          ? { ...input, idempotency_key: idempotencyKey }
-          : input,
-        ...(idempotencyKey ? { idempotencyKey } : {}),
-        ...createRequestFields(options),
-      },
+      input,
+      options,
     );
   }
 }
@@ -56,19 +50,13 @@ export class NotasCreditoResource {
   create(
     emitterId: string,
     input: NotaCreditoCreateInput,
-    options: CreateOptions = {},
+    options: CreateOptions,
   ): Promise<KilaResponse<CreatedDocument>> {
-    const idempotencyKey = options.idempotencyKey;
-    return this.http.json<CreatedDocument>(
+    return createDocument(
+      this.http,
       `/v1/emitters/${segment(emitterId, "emitterId")}/documents/notas-credito`,
-      {
-        method: "POST",
-        body: idempotencyKey
-          ? { ...input, idempotency_key: idempotencyKey }
-          : input,
-        ...(idempotencyKey ? { idempotencyKey } : {}),
-        ...createRequestFields(options),
-      },
+      input,
+      options,
     );
   }
 }
@@ -79,19 +67,13 @@ export class NotasDebitoResource {
   create(
     emitterId: string,
     input: NotaDebitoCreateInput,
-    options: CreateOptions = {},
+    options: CreateOptions,
   ): Promise<KilaResponse<CreatedDocument>> {
-    const idempotencyKey = options.idempotencyKey;
-    return this.http.json<CreatedDocument>(
+    return createDocument(
+      this.http,
       `/v1/emitters/${segment(emitterId, "emitterId")}/documents/notas-debito`,
-      {
-        method: "POST",
-        body: idempotencyKey
-          ? { ...input, idempotency_key: idempotencyKey }
-          : input,
-        ...(idempotencyKey ? { idempotencyKey } : {}),
-        ...createRequestFields(options),
-      },
+      input,
+      options,
     );
   }
 }
@@ -318,6 +300,43 @@ function requestFields(options: RequestOptions): RequestOptions {
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     ...(options.headers ? { headers: options.headers } : {}),
   };
+}
+
+/** Server limit of `idempotency_key`. */
+const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+
+function createDocument(
+  http: HttpClient,
+  path: string,
+  input: FacturaCreateInput | NotaCreditoCreateInput | NotaDebitoCreateInput,
+  options: CreateOptions,
+): Promise<KilaResponse<CreatedDocument>> {
+  const idempotencyKey = requireIdempotencyKey(options);
+  return http.json<CreatedDocument>(path, {
+    method: "POST",
+    body: { ...input, idempotency_key: idempotencyKey },
+    idempotencyKey,
+    ...createRequestFields(options),
+  });
+}
+
+/**
+ * The type already requires the key; this guards JavaScript callers. A create
+ * without it cannot be retried safely: the API would emit a second document.
+ */
+function requireIdempotencyKey(options: CreateOptions | undefined): string {
+  const key: unknown = options?.idempotencyKey;
+  if (typeof key !== "string" || !key.trim()) {
+    throw new TypeError(
+      "idempotencyKey is required: a retry without it could emit a second fiscal document",
+    );
+  }
+  if (key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    throw new TypeError(
+      `idempotencyKey must have at most ${MAX_IDEMPOTENCY_KEY_LENGTH} characters`,
+    );
+  }
+  return key;
 }
 
 function createRequestFields(options: CreateOptions): RequestOptions {

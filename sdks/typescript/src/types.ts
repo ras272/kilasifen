@@ -66,12 +66,15 @@ export type SandboxOutcome =
 
 export interface CreateOptions extends RequestOptions {
   /**
-   * Stable identifier for one fiscal intent. Reusing it returns the original
-   * document instead of emitting another one. It travels as the body field
-   * `idempotency_key`, the one the API reads; the `Idempotency-Key` header is
-   * sent too but the API ignores it today.
+   * Stable identifier for one fiscal intent (up to 128 characters). Reusing it
+   * returns the original document instead of emitting another one. Required:
+   * a create whose answer was lost (a timeout, a `5xx`) can only be retried
+   * safely with the same key; without one the API numbers and sends a second
+   * document. It travels as the body field `idempotency_key`, the one the API
+   * reads; the `Idempotency-Key` header is sent too but the API ignores it
+   * today.
    */
-  idempotencyKey?: string;
+  idempotencyKey: string;
   /**
    * Deterministic SIFEN result for automated tests. The API answers
    * `422 sandbox.test_runtime_required` outside a deployment with

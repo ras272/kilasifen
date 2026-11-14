@@ -81,10 +81,13 @@ esa ventana la respuesta es `422 documents.fecha_emision.too_old` o
 genera uno aleatorio. `redondeo` vale `ninguno` por defecto. Las reglas
 completas están en [Facturas](/docs/facturas).
 
-`idempotencyKey` identifica una intención fiscal: guardala con la venta y
-reusala en cada reintento. El SDK la envía en el body como `idempotency_key`,
-que es lo que la API usa; también manda el header `Idempotency-Key`, que la API
-hoy ignora.
+`idempotencyKey` identifica una intención fiscal y es obligatoria en las tres
+creaciones (`facturas`, `notasCredito`, `notasDebito`): guardala con la venta
+antes de llamar y reusala en cada reintento. Si la respuesta se pierde, el
+reintento con la misma clave devuelve el documento original; sin clave, la API
+emitiría una segunda factura. El SDK la envía en el body como
+`idempotency_key`, que es lo que la API usa; también manda el header
+`Idempotency-Key`, que la API hoy ignora.
 
 ## Resultados del sandbox
 

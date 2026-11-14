@@ -261,6 +261,15 @@ revisar la guía de migración de esta sección.
   `Emitter`, `EmitterSummary` y `Document` suman campos con valor por
   defecto (`fiscal_profile`, `security_code`, `fiscal_warnings`) y
   `EmitterRepository` suma `get_summary`.
+- SDK TypeScript: `idempotencyKey` es obligatoria en `facturas.create`,
+  `notasCredito.create` y `notasDebito.create` (el tercer argumento deja de
+  ser opcional). Una creación sin clave no se puede reintentar sin riesgo: si
+  la respuesta se pierde, el error llega como reintentable y un segundo
+  `create` sin clave ni `external_id` hace que la API numere y envíe al SIFEN
+  otra factura por la misma venta. TypeScript lo rechaza al compilar; en
+  JavaScript, una clave ausente, en blanco o de más de 128 caracteres lanza
+  `TypeError` antes de enviar el pedido. La API HTTP no cambia:
+  `idempotency_key` sigue siendo opcional allí.
 
 ### Guía de migración
 
@@ -308,6 +317,7 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 | `/kude/data` → `totales.total_general_guaranies` como total de la operación | `totales.total_general_operacion` (F014); `total_general_guaranies` es F023 fuera de PYG |
 | Descargar el KuDE de un documento rechazado, fallido o cancelado | Sin reemplazo: responde `409 documents.kude_not_available`. Un DE rechazado o fallido se corrige y se reenvía, o se inutiliza su número; un DTE cancelado no tiene un KuDE válido que entregar |
 | Documentos firmados por una versión anterior que siguen en `retry_pending` o `reconciliation_required` | Se reenvían tal cual, con el `dCarQR` de esa versión (por ejemplo `dRucRec` con el D210 de un no contribuyente), que el SIFEN puede rechazar con 2500. Dejar que terminen antes de actualizar; si alguno se rechaza, tratarlo como cualquier rechazo (MT v150 §6.5; Decreto 872/2023 Art. 29) |
+| `kila.facturas.create(emitterId, input)` (y las notas) sin opciones en el SDK TypeScript | `kila.facturas.create(emitterId, input, { idempotencyKey })`, con una clave estable guardada con la venta |
 | Un KuDE propio armado con `/kude/data` que redondea los montos | Imprimir el literal completo de cada monto (MT v150 §13.2 y §6.6), cambiando sólo los separadores |
 
 ### Added

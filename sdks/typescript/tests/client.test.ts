@@ -122,7 +122,7 @@ describe("KilaSifen client", () => {
           items: [{ descripcion: "Sandbox", cantidad: 1, precio_unitario: 1000 }],
         },
       },
-      { sandboxOutcome: outcome },
+      { idempotencyKey: "sandbox-1", sandboxOutcome: outcome },
     );
 
     const [, init] = fetchMock.mock.calls[0] ?? [];
@@ -147,7 +147,7 @@ describe("KilaSifen client", () => {
           items: [{ descripcion: "Sandbox", cantidad: 1, precio_unitario: 1000 }],
         },
       },
-      { sandboxOutcome: "approved_with_observation" },
+      { idempotencyKey: "sandbox-1", sandboxOutcome: "approved_with_observation" },
     );
 
     const [, init] = fetchMock.mock.calls[0] ?? [];
@@ -171,7 +171,7 @@ describe("KilaSifen client", () => {
           items: [{ descripcion: "Sandbox", cantidad: 1, precio_unitario: 1000 }],
         },
       },
-      { headers: { "x-kila-test-outcome": "anything" } },
+      { idempotencyKey: "sandbox-1", headers: { "x-kila-test-outcome": "anything" } },
     )).toThrow("Use sandboxOutcome");
   });
 
@@ -190,7 +190,7 @@ describe("KilaSifen client", () => {
           items: [{ descripcion: "Sandbox", cantidad: 1, precio_unitario: 1000 }],
         },
       },
-      { sandboxOutcome: "unknown" as never },
+      { idempotencyKey: "sandbox-1", sandboxOutcome: "unknown" as never },
     )).toThrow("sandboxOutcome must be");
   });
 
@@ -210,7 +210,7 @@ describe("KilaSifen client", () => {
         documento_asociado: { cdc: "01800123450001001000000012026010112345678901" },
         items: [{ descripcion: "Descuento", cantidad: 1, precio_unitario: 500 }],
       },
-    });
+    }, { idempotencyKey: "nc-1" });
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       "https://api.example.test/v1/emitters/emitter_1/documents/notas-credito",
@@ -471,7 +471,7 @@ describe("KilaSifen client", () => {
     });
 
     const error = await client.facturas
-      .create("emitter_1", { factura: {} as never })
+      .create("emitter_1", { factura: {} as never }, { idempotencyKey: "venta-422" })
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(KilaSifenError);
@@ -558,6 +558,44 @@ describe("KilaSifen client", () => {
       code: "sdk.invalid_response",
       retryable: false,
     } satisfies Partial<KilaSifenConnectionError>);
+  });
+
+  it("refuses to create a fiscal document without an idempotency key", () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const client = new KilaSifen({
+      apiKey: "sk_test_123",
+      baseUrl: "https://api.example.test",
+      fetch: fetchMock,
+    });
+    const factura = { factura: {} as never };
+    const notaCredito = { nota_credito: {} as never };
+    const notaDebito = { nota_debito: {} as never };
+    const missing = "idempotencyKey is required";
+
+    // @ts-expect-error the options with idempotencyKey are mandatory
+    expect(() => client.facturas.create("emitter_1", factura)).toThrow(missing);
+    // @ts-expect-error idempotencyKey is a required option
+    expect(() => client.notasCredito.create("emitter_1", notaCredito, {})).toThrow(missing);
+    // @ts-expect-error idempotencyKey is a required option
+    expect(() => client.notasDebito.create("emitter_1", notaDebito, { timeoutMs: 5_000 })).toThrow(missing);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["blank", "   ", "idempotencyKey is required"],
+    ["longer than the API accepts", "k".repeat(129), "at most 128 characters"],
+  ])("rejects a %s idempotency key before transport", (_case, idempotencyKey, message) => {
+    const fetchMock = vi.fn<typeof fetch>();
+    const client = new KilaSifen({
+      apiKey: "sk_test_123",
+      baseUrl: "https://api.example.test",
+      fetch: fetchMock,
+    });
+
+    expect(() =>
+      client.facturas.create("emitter_1", { factura: {} as never }, { idempotencyKey }),
+    ).toThrow(message);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not follow a redirect, so the API key never reaches another host", async () => {

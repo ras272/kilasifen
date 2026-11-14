@@ -91,7 +91,14 @@ console.log(result.correlationId);
 - `result.data.document.fiscal_warnings` trae avisos que no impiden la emisión,
   por ejemplo `documents.transmission.emission_far_from_now`.
 
-Usá una `idempotencyKey` estable por intención fiscal y guardala con la venta.
+`idempotencyKey` es obligatoria en `facturas.create`, `notasCredito.create` y
+`notasDebito.create` (hasta 128 caracteres). Usá una estable por intención
+fiscal y guardala con la venta antes de llamar. Si la respuesta se pierde (un
+timeout, un `5xx`), reintentá con la misma clave y recibís el documento
+original; sin clave, la API numera y envía al SIFEN una segunda factura. Por eso
+el SDK no deja crear sin ella: TypeScript lo marca al compilar y en JavaScript
+lanza `TypeError` antes de enviar nada.
+
 El SDK la manda en el body como `idempotency_key`, que es lo que la API usa;
 también envía el header `Idempotency-Key`, que la API hoy ignora.
 
