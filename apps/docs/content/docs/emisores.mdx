@@ -276,9 +276,10 @@ identificador (IdCSC). Es de 32 caracteres alfanuméricos y KilaSifen sólo lo
 usa para calcular el hash del QR. La API nunca lo devuelve: la respuesta trae
 `csc_configured` y `csc_id`.
 
-Para cargarlo, usá el alta o un `PATCH` con una clave que tenga `tenant:write`
-y `secrets:write`. Si falta cualquiera de los dos scopes, la respuesta es
-`403 auth.insufficient_scope`.
+Para cargarlo, mandalo en el alta (alcanza con el scope del alta,
+`emitters:create`) o usá un `PATCH` con una clave que tenga `tenant:write` y
+`secrets:write`. En el `PATCH`, si falta cualquiera de los dos scopes, la
+respuesta es `403 auth.insufficient_scope`.
 
 ```bash
 curl -X PATCH https://TU_API/v1/emitters/EMITTER_ID \

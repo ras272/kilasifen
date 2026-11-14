@@ -18,7 +18,7 @@ Compose es una facilidad de desarrollo, no la receta de producción.
 | `redis` | `redis-server --appendonly yes --appendfsync everysec` | `redis-cli ping` |
 | `migrate` | `alembic upgrade head` (una vez y termina) | deshabilitado |
 | `api` | Uvicorn en el puerto 8000 | el `HEALTHCHECK` de la imagen (`GET /v1/health`) |
-| `worker` | `rq worker documents events webhooks` | deshabilitado |
+| `worker` | `rq worker documents events webhooks -w kilasifen.infrastructure.jobs.worker_classes.PreloadedWorker -u $KILA_SIFEN_REDIS_URL` | deshabilitado |
 | `outbox` | `python -m kilasifen.infrastructure.jobs.outbox_worker` | deshabilitado |
 
 PostgreSQL, Redis y API se publican sólo en loopback. `migrate` termina antes de

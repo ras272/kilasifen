@@ -33,7 +33,7 @@ trae el detalle de readiness en `data`, con el mismo formato que su `200`.
 | --- | --- |
 | `400` | El request no se pudo leer (por ejemplo un multipart sin boundary). Corregilo antes de reintentar. |
 | `401` | Revisar o rotar la credencial. No reintentar en loop. |
-| `403` | Pedir el scope que exige la operación (figura en cada operación de la [referencia](/docs/api-reference)). |
+| `403` | Pedir el scope que exige la operación (figura en cada operación de la [referencia](/docs/api-reference)). `emitters.owner_not_allowed` no es un scope: el alta nombró a otro consumidor como dueño. |
 | `404` | Revisar el ID y que la credencial tenga acceso a ese emisor. |
 | `409` | Colisión de idempotencia (`documents.idempotency_key_conflict`, `documents.external_id_conflict`) o precondición no cumplida (certificado activo, CSC, emisor activo, estado del documento, XML todavía no generado). No reintentes sin resolverla. |
 | `413` | Achicar el body o el archivo; el límite va en `details.max_bytes`. |
@@ -114,7 +114,9 @@ una de estas dos formas:
    | `documents.currency.*` | Moneda de la operación y tipo de cambio. |
    | `documents.documento_asociado.*` | Documento asociado de una nota de crédito o de débito. |
    | `documents.codigo_seguridad.*` | `codigo_seguridad` enviado: hasta nueve dígitos y distinto de cero. |
+   | `documents.informacion_emisor.*` | `informacion_emisor`: no vacía y en una sola línea. |
    | `documents.tipo_impuesto.*`, `documents.responsable_generacion.*` | Tipo de impuesto y responsable de la generación. |
+   | `events.invalid_motivo_*` | Eventos: `motivo` de una cancelación, nominación o inutilización, en una sola línea y con al menos 5 caracteres sin contar los espacios de los extremos. |
 
    Los errores de formato del contrato que no son una regla fiscal (un campo
    faltante, un patrón, el formato de `establecimiento`, `punto` o `numero`)
@@ -132,6 +134,7 @@ una de estas dos formas:
    | `documents.fecha_emision.before_sifen_launch` | `fecha_emision` es del 2018-11-22 o anterior; el SIFEN exige una fecha posterior (1156). | `fecha_emision` |
    | `documents.fecha_emision.invalid` | `fecha_emision` no se puede leer como fecha y hora. | — |
    | `documents.codigo_seguridad.equals_numero` | El `codigo_seguridad` enviado coincide con el número que la plataforma asignó. | — |
+   | `documents.documento_asociado.receptor_not_nominated` | La nota ajusta una factura innominada ya nominada y su `cliente` no es el receptor nominado (ver [Eventos](/docs/eventos#notas-sobre-una-factura-innominada)). Sin una nominación aprobada responde `409 documents.documento_asociado.nomination_required`. | `nomination_event_id`, `expected` |
 
 Los **avisos** no son errores: el recurso se crea igual (`201`). Un documento
 puede traer `fiscal_warnings` (por ejemplo

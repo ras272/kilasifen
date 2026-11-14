@@ -31,7 +31,7 @@ curl https://TU_API/v1/auth/check \
   -H "X-API-Key: $KILA_API_KEY"
 ```
 
-`/v1/auth/check` responde `200` con `{"authenticated": true}` si la clave es
+`/v1/auth/check` responde `200` con `data.authenticated: true` si la clave es
 válida, y `401` si falta (`auth.missing_api_key`) o no es válida
 (`auth.invalid_api_key`). No informa los scopes.
 
@@ -41,9 +41,9 @@ válida, y `401` si falta (`auth.missing_api_key`) o no es válida
 | --- | --- |
 | `tenant:read` | Leer y listar emisores (`GET /v1/emitters`) y su `/health`, documentos, XML, KuDE, jobs, timbrados, webhooks y entregas, y consultar SIFEN (estado de un documento por CDC y RUC). |
 | `tenant:write` | Actualizar el emisor (razón social, perfil fiscal), desactivarlo (no hay ruta para reactivarlo) y administrar webhooks: registrar, actualizar, probar y reenviar entregas. Cambiar el CSC requiere además `secrets:write`. |
-| `fiscal:write` | Crear facturas, notas de crédito y notas de débito; cancelar, inutilizar y leer esos eventos; crear y activar timbrados; reconciliar un documento y reintentar un job del emisor. |
-| `secrets:write` | Cargar, listar y activar certificados PKCS#12; junto con `tenant:write`, cambiar el CSC. |
-| `emitters:create` | Dar de alta emisores, que quedan siempre a nombre del consumidor de la clave (ver [Emisores](/docs/emisores#crear)). Otorgalo sólo a integradores de confianza: RUC y `external_id` son únicos en toda la plataforma. |
+| `fiscal:write` | Crear facturas, notas de crédito y notas de débito; cancelar, inutilizar, nominar una factura innominada y leer esos eventos; crear y activar timbrados; reconciliar un documento y reintentar un job del emisor. |
+| `secrets:write` | Cargar, listar y activar certificados PKCS#12; junto con `tenant:write`, cambiar el CSC de un emisor que ya existe. |
+| `emitters:create` | Dar de alta emisores, con su CSC si lo enviás en el alta, que quedan siempre a nombre del consumidor de la clave (ver [Emisores](/docs/emisores#crear)). Otorgalo sólo a integradores de confianza: RUC y `external_id` son únicos en toda la plataforma. |
 | `platform:admin` | Superusuario: pasa por alto los scopes y la pertenencia de emisores. Administra consumidores y credenciales, crea emisores para cualquier consumidor, lista los de todos y usa las rutas raw, `/v1/jobs`, `/v1/webhook-deliveries` y la consola `/admin`. La API nunca lo emite (`422 credentials.invalid_scopes`): sólo existe como clave de arranque en `KILA_SIFEN_API_KEYS`. Nunca se entrega a un ERP. |
 
 Una clave sin el scope necesario recibe `403 auth.insufficient_scope`. Un

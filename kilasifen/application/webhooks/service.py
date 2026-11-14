@@ -203,7 +203,7 @@ class WebhookService:
         """Deliver a synthetic ``webhook.test`` event to verify an endpoint.
 
         The payload is fixed by the platform and the event type lives outside
-        the fiscal ``document.*``/``event.*`` namespaces, so it cannot be
+        the fiscal ``document.*``/``numbering.*`` namespaces, so it cannot be
         mistaken for a document or event status change.
         """
 

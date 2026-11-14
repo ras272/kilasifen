@@ -108,7 +108,8 @@ duplicada (`4003`), así que se bloquea mientras otra cancelación del documento
 esté `queued`, `submitting`, `submitted`, `retry_pending` o
 `reconciliation_required`. También bloquea una cancelación `failed` que llegó
 a guardar su request, porque un intento anterior pudo haber llegado a SIFEN:
-sólo un administrador de la plataforma puede reintentarla.
+para destrabarla, reintentá su job (ver
+[Estados y reintentos](/docs/estados-y-reintentos#reintentar-un-job)).
 
 **Plazo.** 48 h para una factura y 168 h para autofactura, nota de crédito,
 nota de débito y nota de remisión, contadas desde la aprobación en SIFEN,

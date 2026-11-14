@@ -8,7 +8,8 @@ consumidor; otros ERP pueden incorporarse sin compartir identidad ni secretos.
 
 - consumidores, credenciales hasheadas, scopes y ownership de emisores;
 - factura, nota de crédito y nota de débito mediante contratos tipados;
-- cancelación e inutilización tipadas y procesadas por worker dedicado;
+- cancelación, inutilización y nominación tipadas y procesadas por worker
+  dedicado;
 - numeración fiscal atómica server-side;
 - CSC/PFX/password cifrados y nunca serializados al consumidor;
 - jobs RQ, idempotencia, XML, KuDE PDF/datos y consultas;

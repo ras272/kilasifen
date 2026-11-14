@@ -75,7 +75,7 @@ comprueban recién ahí (ver [Errores y validaciones](#errores-y-validaciones)).
 | `cliente` | Obligatorio | Ver [Receptor](#receptor). |
 | `items` | Obligatorio, de 1 a 1000 | Por ítem, si se omiten: `unidad_medida` 77 (unidad), `afectacion` `gravado` y `tasa` 10. Descuentos por ítem, anticipos y demás campos en la [referencia de la API](/docs/api-reference). |
 | `documento_asociado` | Sin documento asociado | Opcional. En una factura SIFEN sólo admite asociar una nota de remisión o una factura de anticipo (`tipo_transaccion: 9`) de tu emisor (validaciones 2414, 2437 y 2439); KilaSifen no lo controla. |
-| `informacion_emisor` | Sin información | `dInfoEmi` (B005): información de interés del emisor sobre el DE, hasta 3000 caracteres en una sola línea (el XSD no admite saltos de línea: `422 documents.informacion_emisor.line_breaks_not_allowed`). Viaja en el XML firmado y se imprime en el KuDE. Vale también en notas de crédito y débito. |
+| `informacion_emisor` | Sin información | `dInfoEmi` (B005): información de interés del emisor sobre el DE, hasta 3000 caracteres en una sola línea (el XSD no admite saltos de línea: `422` con `documents.informacion_emisor.line_breaks_not_allowed` en `details.errors[].code`). Viaja en el XML firmado y se imprime en el KuDE. Vale también en notas de crédito y débito. |
 | `metadata` | — | Datos libres de tu ERP. Se guardan con el documento y forman parte de la intención idempotente, pero no van al XML. |
 
 ## Emisor
@@ -192,7 +192,12 @@ Como el número lo asigna KilaSifen, no podés anticipar ese choque.
   `documents.condicion_operacion.credito.formas_pago_mismatch`).
 - Un pago sin `moneda` es en la moneda de la factura. Si el pago no es en PYG
   necesita `tipo_cambio` (se toma el de la factura cuando el pago va en esa
-  moneda); un pago en PYG no lo admite.
+  moneda y la factura usa `condicion_tipo_cambio: 1`); un pago en PYG no lo
+  admite.
+- Con `condicion_tipo_cambio: 2` la factura no tiene un tipo de cambio propio:
+  enviá `formas_pago` con el `tipo_cambio` de cada pago. Sin `formas_pago`, el
+  pago en efectivo por defecto responde `422` con
+  `documents.condicion_operacion.formas_pago.tipo_cambio_required`.
 
 ```json
 {
@@ -254,8 +259,9 @@ Lo demás lo valida SIFEN, como que el RUC del receptor exista y esté activo
   reutilizar el de su factura.
 - `idempotency_key` (hasta 128 caracteres): identifica esta intención fiscal
   exacta y también es única por emisor entre todos los tipos de documento. Es
-  opcional, pero sin ella cada reintento crea otro documento con otro número:
-  enviala siempre.
+  opcional, pero sin ella un reintento no devuelve el documento original: si
+  repetís el `external_id` responde `409 documents.external_id_conflict`, y si
+  tampoco lo enviás crea otro documento con otro número. Enviala siempre.
 - `document.id`: identifica el recurso dentro de KilaSifen.
 - `cdc`: aparece cuando el documento fiscal ya fue construido.
 

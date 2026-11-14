@@ -226,19 +226,23 @@ importa del engine (rutas relativas a `kilasifen/`):
 | --- | --- | --- |
 | Contrato | `PRODUCCION`, `TEST`, `sign_xml`, `ConsultaSIFEN`, `TransmisionDE` | `infrastructure/sifen/engine.py`, `infrastructure/sifen/event.py`, `infrastructure/sifen/query.py` |
 | Fuera del contrato | `TransmisionEvento` (desde `kilasifen.engine.transmision.evento`) | `infrastructure/sifen/event.py` |
-| Fuera del contrato | Excepciones de `kilasifen.engine.sdk.errors` | `infrastructure/sifen/` (la clasificación enviado/no enviado vive en `application/sifen_submissions.py`), `infrastructure/jobs/workers.py`, `infrastructure/kude/`, `infrastructure/sandbox/transport.py`, `application/events/service.py`, `application/events/attempts.py` |
-| Fuera del contrato | `get_pkcs12_signer`, `validate_xml`, `generate_cdc`, `calculate_mod11_dv` | `infrastructure/sifen/typed_event_builder.py`, `infrastructure/sifen/typed_xml_builder.py` |
-| Generado | `ws_si_cons_de_v141`, `ws_si_cons_ruc_v141`, `ws_si_recep_de_v150.RRetEnviDe`, `evento_v150.TgGroupGesEve`, `ws_si_recep_evento_v150.REnviEventoDe` | `infrastructure/sifen/engine.py`, `infrastructure/sifen/query.py`, `infrastructure/sifen/typed_event_builder.py` |
+| Fuera del contrato | Excepciones de `kilasifen.engine.sdk.errors` | `infrastructure/sifen/` (la clasificación enviado/no enviado vive en `application/sifen_submissions.py`), `infrastructure/jobs/workers.py`, `infrastructure/kude/`, `infrastructure/sandbox/transport.py`, `application/events/service.py`, `application/events/attempts.py`, `application/queries/service.py` |
+| Fuera del contrato | `get_pkcs12_signer`, `validate_xml`, `generate_cdc` | `infrastructure/sifen/typed_event_builder.py`, `infrastructure/sifen/typed_xml_builder.py`, `infrastructure/sifen/raw_xml_policy.py` |
+| Fuera del contrato | `calculate_mod11_dv` y los catálogos de `kilasifen.engine.sdk.catalogos` | `api/schemas/`, `application/` (certificados, emisores, documentos, eventos), `infrastructure/sifen/typed_xml_builder.py`, `infrastructure/sifen/query.py` |
+| Fuera del contrato | `build_qr_payload_from_signed_xml` | `infrastructure/kude/xml_qr_injector.py`: el único cálculo del QR |
+| Fuera del contrato | `clear_pkcs12_signer_cache`, `precargar_esquemas` | `application/certificates/service.py`, `infrastructure/jobs/workers.py`, `infrastructure/jobs/worker_classes.py` |
+| Generado | `ws_si_cons_de_v141`, `ws_si_cons_ruc_v141`, `evento_v150.TgGroupGesEve`, `ws_si_recep_evento_v150.REnviEventoDe` | `infrastructure/sifen/query.py`, `infrastructure/sifen/typed_event_builder.py` |
 | **Interno** | `_build_enviar_de_request_xml` (de `kilasifen.engine.transmision.de`) y `_generate_id` (de `kilasifen.engine.transmision.base`) | `infrastructure/sifen/engine.py`: arma, antes de enviar, el `rEnviDe` con el `dId` real; la plataforma lo guarda con el documento y envía exactamente ese texto |
-| **Interno** | `TransmisionDE._send_raw_xml("recep_de", ...)` y `TransmisionDE._como_respuesta(..., RRetEnviDe)` | `infrastructure/sifen/engine.py`: envía el `rEnviDe` guardado sin reconstruirlo y lee la respuesta (una respuesta inesperada llega como `SifenUnexpectedResponseError`) |
+| **Interno** | `TransmisionDE._send_raw_xml("recep_de", ...)` | `infrastructure/sifen/engine.py`: envía el `rEnviDe` guardado sin reconstruirlo; la respuesta la lee `infrastructure/sifen/responses.py` (una respuesta inesperada llega como `SifenUnexpectedResponseError`) |
+| **Interno** | `ConsultaSIFEN._serialize`, `ConsultaSIFEN._send_raw_xml("cons_de", ...)`, `ConsultaSIFEN._como_respuesta(..., REnviConsDeResponse)` y `_es_cdc_valido` (de `kilasifen.engine.transmision.consulta`) | `infrastructure/sifen/query.py`: consulta por CDC que guarda el request que viajó, con su `dId` |
 | **Interno** | `_generate_id` (de `kilasifen.engine.transmision.evento`) | `infrastructure/sifen/event.py`: genera el `dId` del envío de eventos |
 | **Interno** | `TransmisionEvento._send_raw_xml("evento", ...)` | `infrastructure/sifen/event.py`: envía el `rEnviEventoDe` como texto para no alterar la firma |
 
 Las filas **Interno** son dependencias de la plataforma sobre detalles
 privados del engine. Cualquier cambio en esos nombres o en su comportamiento
-rompe la emisión o los eventos aunque el contrato siga intacto. Hasta que se
-publiquen como API, un cambio en ellos tiene que ir junto con el ajuste en
-`kilasifen/infrastructure/sifen/` y sus tests.
+rompe la emisión, los eventos o la consulta por CDC aunque el contrato siga
+intacto. Hasta que se publiquen como API, un cambio en ellos tiene que ir
+junto con el ajuste en `kilasifen/infrastructure/sifen/` y sus tests.
 
 ## Problemas conocidos
 

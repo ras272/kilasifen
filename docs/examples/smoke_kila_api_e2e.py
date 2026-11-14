@@ -327,6 +327,7 @@ def main() -> int:
 
         terminal_job = poll_job_until_terminal(
             client,
+            emitter_id=emitter_id,
             job_id=job_id,
             timeout_seconds=args.job_timeout_seconds,
             interval_seconds=args.poll_interval_seconds,
@@ -339,7 +340,9 @@ def main() -> int:
             )
         )
 
-        document_state = client.get(f"/v1/documents/{document_id}")["document"]
+        document_state = client.get(
+            f"/v1/emitters/{emitter_id}/documents/{document_id}"
+        )["document"]
         validate_document_terminal_state(
             document=document_state,
             job=terminal_job,
@@ -579,13 +582,14 @@ def extract_doc_id(xml_text: str) -> str | None:
 def poll_job_until_terminal(
     client: KilaApiClient,
     *,
+    emitter_id: str,
     job_id: str,
     timeout_seconds: int,
     interval_seconds: int,
 ) -> dict[str, Any]:
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
-        job = client.get(f"/v1/jobs/{job_id}")["job"]
+        job = client.get(f"/v1/emitters/{emitter_id}/jobs/{job_id}")["job"]
         if job["status"] in TERMINAL_JOB_STATUSES:
             return job
         time.sleep(interval_seconds)
@@ -641,6 +645,7 @@ def run_webhook_smoke(
     job = sent["job"]
     final_job = poll_job_until_terminal(
         client,
+        emitter_id=emitter_id,
         job_id=job["id"],
         timeout_seconds=timeout_seconds,
         interval_seconds=interval_seconds,

@@ -69,7 +69,8 @@ retries never fire.
      (`duplicate_reconciliation`); the CDC is queried before the rejection is
      believed (`0422` approves it, `0420` makes the rejection final)
    - rejected with `0161`/`0162` in any `gResProc` (SIFEN server
-     failures) => document
+     failures), or with a lone `0160` that carries no validation detail
+     (DECISIONES F67) => document
      `rejected` with `retryable_server_error`, `job.retry_scheduled`
      (`retryable_server_error`); the next attempt resends the same signed DE
    - any other rejection, or a fiscal validation failure => `job.failed`
@@ -81,7 +82,7 @@ retries never fire.
      (`transport`, staged in the outbox for its `scheduled_at`); the next
      attempt queries the CDC
    Every resend (after `transport_not_sent`, after a `0420`, after
-   `0161`/`0162`) carries the same signed DE (same CDC, signature and
+   `0161`/`0162` or a bare `0160`) carries the same signed DE (same CDC, signature and
    `dFecFirma`) in a new `rEnviDe` with a fresh `dId`, stored by the first
    transaction before it travels. It is signed with the certificate that was
    active when it was prepared; if the emitter certificate was rotated in
@@ -95,8 +96,9 @@ retries never fire.
 
 Because the payload is committed before the call, a worker that dies while
 SIFEN answers leaves the document in `submitting` and the job in `processing`.
-Nothing re-dispatches that job automatically yet: an operator retry (admin
-console) queues it again and the next attempt queries the CDC before deciding
+Nothing re-dispatches that job automatically yet: a retry (admin console, or
+`POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry` with `fiscal:write`)
+queues it again and the next attempt queries the CDC before deciding
 anything. A document that may have reached SIFEN (`submitting`, `submitted`,
 `retry_pending`, `reconciliation_required`) is first queried by CDC
 (siConsDE): `0422` converges it to approved (or cancelled when `xContEv` holds
@@ -121,8 +123,8 @@ lead time is a platform choice.
 
 ## Fiscal event flow
 
-1. API validates/signs cancelation or inutilization and creates `event` +
-   `event.submit` job.
+1. API validates/signs cancelation, nomination or inutilization and creates
+   `event` + `event.submit` job.
 2. The `events` worker loads emitter/certificate secrets from the database; no
    secret is stored in the Redis job payload.
 3. Only `dCodRes` `0600` registers an event. Approved cancelation moves the
@@ -155,9 +157,10 @@ lead time is a platform choice.
    Before a resend an unreadable container does not stop the stored
    event: its own answer decides. An inutilization that
    gets `4066` after an uncertain attempt is left `reconciliation_required`.
-   An uncertain event that exhausts its attempts becomes
-   `reconciliation_required` (one that never left becomes `failed`); an
-   operator retry runs the reconciliation again. Other rejections are
+   A nomination is reconciled the same way (`rGEveNom` in `xContEv`), with
+   `4453` in the part of `4003`. An uncertain event that exhausts its attempts
+   becomes `reconciliation_required` (one that never left becomes `failed`); a
+   retry of its job runs the reconciliation again. Other rejections are
    terminal.
 6. An event still `submitting` means an attempt stored its request and has
    recorded no outcome yet: its worker may still be waiting on SIFEN. For
@@ -174,8 +177,9 @@ lead time is a platform choice.
 2. Worker signs payload and performs HTTP POST.
 3. Outcomes:
    - `2xx` => `delivery.delivered`, `job.succeeded`
-   - `5xx` or transport error => `delivery.retry_pending`, `job.retry_scheduled`
-   - `4xx` => `delivery.failed`, `job.failed`
+   - `408`, `425`, `429`, `5xx` or transport error => `delivery.retry_pending`,
+     `job.retry_scheduled`
+   - any other status => `delivery.failed`, `job.failed`
 
 ## Manual operator actions
 
@@ -187,7 +191,11 @@ Admin console allows:
   - `webhook.deliver`
 - activating a replacement certificate
 
-Retries re-queue job payload with current DB/crypto settings.
+The same retry is available to the emitter's ERP as
+`POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry` (`fiscal:write`). Retries
+re-queue job payload with current DB/crypto settings. A `succeeded` job, and
+the job of a document that takes no more attempts (approved, cancelled,
+inutilized or definitively rejected), answers `409 jobs.retry_not_allowed`.
 
 A retry goes through the outbox like any dispatch. While RQ still reports a
 run of the same job as `started`, the outbox does not publish it (RQ would

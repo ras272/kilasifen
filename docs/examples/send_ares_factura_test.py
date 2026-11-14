@@ -125,7 +125,7 @@ def build_unsigned_de_base(
     _el(gemis, "cCiuEmi", "1")
     _el(gemis, "dDesCiuEmi", "ASUNCION (DISTRITO)")
     _el(gemis, "dTelEmi", "021000000")
-    _el(gemis, "dEmailE", "teresa@ares.com.py")
+    _el(gemis, "dEmailE", "facturacion@example.com")
     act = _el(gemis, "gActEco")
     _el(act, "cActEco", codigo_actividad)
     _el(act, "dDesActEco", descripcion_actividad)

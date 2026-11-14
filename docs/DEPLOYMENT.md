@@ -96,6 +96,7 @@ No copiar valores al repositorio.
 | `KILA_SIFEN_DOCUMENT_AUTO_ENQUEUE` | `true` (ver abajo) |
 | `KILA_SIFEN_DOCUMENT_PUBLISH_WEBHOOKS` | `true` (ver abajo) |
 | `KILA_SIFEN_REQUEST_LIMITS_ENABLED` | `true` |
+| `KILA_SIFEN_TRUSTED_PROXY_CIDRS` | JSON array con la red desde la que el proxy de Railway se conecta a `api` (ver abajo) |
 | `KILA_SIFEN_RATE_LIMIT_REQUESTS` | `120` inicialmente |
 | `KILA_SIFEN_RATE_LIMIT_WINDOW_SECONDS` | `60` |
 | `KILA_SIFEN_MAX_CONCURRENT_REQUESTS` | `8` |
@@ -117,6 +118,18 @@ valen `false` y la validación de staging no los exige:
   se guarda con su job en `queued` pero no pasa al outbox y nunca se emite.
 - `KILA_SIFEN_DOCUMENT_PUBLISH_WEBHOOKS` lo lee `worker`. En `false`, los
   cambios de estado de los documentos no publican webhooks.
+
+**Proxy de confianza.** Antes de autenticar, `api` limita los pedidos por IP
+de origen (por defecto 600 por ventana y 32 concurrentes), y sólo lee
+`X-Forwarded-For` cuando la conexión llega desde una red de
+`KILA_SIFEN_TRUSTED_PROXY_CIDRS`. Detrás de un proxy y con la lista vacía,
+todos los pedidos parecen venir de la IP del proxy y comparten un solo cupo:
+un cliente ruidoso, o cualquiera sin credencial, deja a los demás en
+`429 limits.pre_auth_rate_exceeded`. Cargar únicamente la red del proxy que
+opera la plataforma, nunca `0.0.0.0/0`: una red de más permite falsificar la
+IP con el header. Este runbook no fija el rango: confirmarlo con la
+documentación de Railway o con el origen de las conexiones que recibe `api`
+en staging antes de abrir el servicio.
 
 Variables propias de Railway, por servicio:
 

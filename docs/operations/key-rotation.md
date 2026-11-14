@@ -23,8 +23,13 @@ y activar. La API nunca devuelve CSC, password ni PKCS#12.
 No existe dual-read automático. Programar mantenimiento:
 
 1. detener `api`, `worker` y `outbox` y respaldar PostgreSQL;
-2. offline, descifrar cada CSC/PFX/password con la clave anterior y re-cifrar
-   inmediatamente con la nueva, sin plaintext en disco;
+2. offline, descifrar cada valor cifrado con la clave anterior y re-cifrarlo
+   inmediatamente con la nueva, sin plaintext en disco. Son cuatro columnas:
+   el CSC (`emitters.csc`), el PKCS#12 y su contraseña
+   (`certificates.encrypted_p12`, `certificates.encrypted_password`) y el
+   secreto de cada webhook (`webhook_endpoints.secret_encrypted`). Un secreto
+   de webhook que quede con la clave anterior no se puede descifrar y ese
+   endpoint deja de recibir entregas;
 3. actualizar registros en una transacción;
 4. cambiar `KILA_SIFEN_ENCRYPTION_KEY` en `api`, `worker`, `outbox` y la
    migración (pre-deploy de `api` en Railway, servicio `migrate` en Compose);

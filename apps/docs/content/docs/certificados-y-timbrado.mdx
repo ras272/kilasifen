@@ -46,7 +46,7 @@ Al subirlo, KilaSifen comprueba lo siguiente:
 | El PKCS#12 se abre con la contraseña y trae certificado y clave privada. | `409 certificates.invalid_pkcs12` |
 | La clave es RSA de 2048 bits o más. | `409 certificates.unsupported_private_key` |
 | Si el RUC viene como `RUC<número>-<DV>`, el DV es el módulo 11 del número. | `409 certificates.ruc_dv_invalid` |
-| El archivo no supera `KILA_SIFEN_MAX_PFX_UPLOAD_BYTES` (2 MiB por defecto). | `413 certificates.upload_too_large` |
+| El archivo no supera `KILA_SIFEN_MAX_PFX_UPLOAD_BYTES` (2 MiB por defecto). | `413 certificates.upload_too_large`, o `413 request.body_too_large` si el body completo supera ese límite más `KILA_SIFEN_MULTIPART_BODY_OVERHEAD_BYTES` (64 KiB por defecto) |
 | El media type es uno de los admitidos. | `415 certificates.unsupported_media_type` |
 | El emisor está activo. | `409 emitters.inactive` |
 

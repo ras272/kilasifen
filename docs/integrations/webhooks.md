@@ -27,7 +27,7 @@ Para verificar un endpoint recién registrado se usa
 `POST /v1/emitters/{emitter_id}/webhooks/{endpoint_id}/test`, sin body. Envía
 un evento sintético `webhook.test`, firmado igual que cualquier entrega, con
 `data` fija: `{"test": true, "endpoint_id": "..."}`. El tipo queda fuera de los
-espacios `document.*` y `event.*`, no depende de las suscripciones del endpoint
+espacios `document.*` y `numbering.*`, no depende de las suscripciones del endpoint
 y nunca representa un cambio de estado fiscal: el consumidor debe responder
 `2xx` sin efecto de negocio.
 

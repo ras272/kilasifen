@@ -71,8 +71,8 @@ integración converge por consulta y nunca por doble emisión.
 
 <Callout type="warn" title="Estas rutas van al SIFEN de pruebas real">
   Sólo el job de emisión usa el simulador. La consulta manual
-  (`GET .../queries/documents/{document_id}`), `reconcile`, la cancelación y la
-  inutilización usan el SIFEN de pruebas real aunque el documento sea del
+  (`GET .../queries/documents/{document_id}`), `reconcile`, la cancelación, la
+  nominación y la inutilización usan el SIFEN de pruebas real aunque el documento sea del
   sandbox, y SIFEN no conoce ese CDC. No las uses con documentos del sandbox.
   Lo mismo vale para una nota de crédito o débito creada sin el header que
   asocia una factura del sandbox. Con `KILA_SIFEN_ENVIRONMENT=test` ese tráfico

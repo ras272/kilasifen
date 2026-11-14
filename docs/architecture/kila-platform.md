@@ -21,6 +21,8 @@ source of truth.
 
 - API service (FastAPI)
 - background worker (`rq worker`)
+- outbox dispatcher (`python -m kilasifen.infrastructure.jobs.outbox_worker`);
+  mandatory: without it no job reaches the worker
 - PostgreSQL (source of truth)
 - Redis (queue transport)
 
@@ -67,13 +69,14 @@ This makes operations auditable and replayable without parsing raw SOAP at runti
   for operator bootstrap keys; ADR-0004) with scopes and ownership
 - CSC, `.p12`, and passwords encrypted at rest with a mandatory Fernet key
 - webhook signing with versioned HMAC over timestamp, delivery, event, and body
-- Redis-backed per-credential/emitter rate and concurrency leases
+- Redis-backed rate and concurrency leases, per credential and, before
+  authentication, per network address
 - secrets and endpoints configured through env variables
 - emitter data must never leak across tenant/emitter boundaries
 
 ## Async strategy
 
-- documents and webhooks run through queued jobs
-- SIFEN async behavior is normalized with `kilasifen.domain.common.sifen_async`
+- documents, events and webhooks run through queued jobs published by the
+  transactional outbox
 - API stays request/response while operational state converges asynchronously
 

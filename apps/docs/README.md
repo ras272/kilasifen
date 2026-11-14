@@ -9,7 +9,7 @@ versionado en `public/openapi.json`.
 Desde la raíz del repositorio:
 
 ```powershell
-uv run python scripts\export_openapi.py
+uv run --extra platform --extra transmision python scripts\export_openapi.py
 cd apps\docs
 pnpm install --frozen-lockfile
 pnpm dev
@@ -21,7 +21,7 @@ FastAPI, volver a ejecutar el exportador.
 ## Validación
 
 ```powershell
-uv run python scripts\export_openapi.py --check
+uv run --extra platform --extra transmision python scripts\export_openapi.py --check
 cd apps\docs
 pnpm lint
 pnpm typecheck

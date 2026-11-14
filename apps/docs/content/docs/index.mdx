@@ -15,8 +15,8 @@ Del lado de tu integración queda:
 - entregar al receptor el XML y el KuDE si es facturador electrónico, o el
   KuDE si no lo es (Decreto 872/2023, Art. 25). KilaSifen sólo los deja
   disponibles para descargar;
-- pedir la cancelación o la inutilización y atender los documentos que quedan
-  en `reconciliation_required`.
+- pedir la cancelación, la inutilización o la nominación y atender los
+  documentos que quedan en `reconciliation_required`.
 
 <Callout type="warn" title="Versión alpha">
   KilaSifen es software libre (licencia MIT) que instalás y operás en tu propia
@@ -37,7 +37,7 @@ Del lado de tu integración queda:
 - Numeración fiscal atómica e idempotencia por intención.
 - Firma, envío, consulta y reconciliación por CDC, y consulta de RUC.
 - KuDE en PDF y sus datos en JSON.
-- Cancelación e inutilización asíncronas.
+- Cancelación, inutilización y nominación asíncronas.
 - Webhooks firmados con HMAC y timestamp, con reintentos y reenvío manual
   (replay).
 - Sandbox determinístico en instancias con `KILA_SIFEN_ENVIRONMENT=test`.

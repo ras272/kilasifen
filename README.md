@@ -74,7 +74,8 @@ desde tu propio código.
   según las notas técnicas vigentes (innominado, B2F, dirección) y RUC del
   certificado leído también del SubjectAlternativeName. Detalle y fuentes en
   `docs/normativa/matriz.md`.
-- Eventos de **cancelación** e **inutilización**.
+- Eventos de **cancelación**, **inutilización** y **nominación** de facturas
+  innominadas (NT 14).
 - Consulta de RUC, consulta del estado de un documento y reconciliación
   explícita sin volver a transmitir un DE cuyo resultado quedó incierto.
 - Descarga del XML firmado, KuDE en PDF y datos del KuDE en JSON. El KuDE
@@ -599,13 +600,15 @@ Hallazgos de una auditoría reciente, que se corregirán a continuación:
   `"redondeo": "multiplo_50"`. El impuesto ISC (`tipo_impuesto` 2) no se
   admite.
 - Si el worker muere mientras espera al SIFEN, el job queda `processing` (el
-  documento, `submitting`) hasta que un operador lo reencola desde la consola;
-  ese reintento consulta el CDC antes de decidir. No hay un proceso que
+  documento, `submitting`) hasta que alguien lo reencola (la consola o
+  `POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry`); ese reintento consulta
+  el CDC antes de decidir. No hay un proceso que
   detecte esos jobs solo.
 - No hay un endpoint para resolver a mano un evento
   `reconciliation_required` (una cancelación cuyo CDC responde `0420`, una
   inutilización con `4066` o una cancelación con `4003` sin la cancelación
-  visible): un reintento del operador repite la consulta o el envío.
+  visible): reintentar su job (la consola o `POST .../jobs/{job_id}/retry`)
+  repite la consulta o el envío.
 - Un reenvío del mismo DE (después de `0420`, de `0161`/`0162` o de un `0160`
   sin detalle) no vuelve a controlar la ventana de `dFeEmiDE` (rechazos
   `1150`/`1151`): solo deja el aviso en `deadline_alerts`.

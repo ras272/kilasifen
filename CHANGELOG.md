@@ -375,7 +375,7 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   respuesta truncada) siguen siendo `SifenTimeoutError` o
   `SifenTransportError`. Un `requests.ConnectTimeout` ahora se informa con
   esta excepción y ya no como `SifenTimeoutError`.
-- Migración `20261001_15` (sobre `20260822_08`): `documents` suma
+- Migración `20261001_15` (sobre `20261001_11`): `documents` suma
   `sifen_approved_at`, `sifen_protocol`, `sifen_messages`,
   `retryable_server_error` y `timbrado`. Las filas anteriores toman
   `timbrado` del `dNumTim` de su XML firmado (o generado); solo un documento
@@ -518,8 +518,9 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   presupuesto pasa a `reconciliation_required` (antes podía quedar `failed` y
   un reintento manual lo reenviaba). Un documento que quedó en `submitting`
   (el worker murió, o falló la base al registrar) se reconcilia por CDC en el
-  intento siguiente, que hoy tiene que lanzar un operador desde la consola:
-  ningún proceso retoma esos jobs solo.
+  intento siguiente, que hoy tiene que lanzar alguien (un operador desde la
+  consola o el ERP con `POST .../jobs/{job_id}/retry`): ningún proceso retoma
+  esos jobs solo.
 - Plataforma: los eventos (cancelación e inutilización) siguen el mismo
   esquema de dos transacciones. El worker guarda el grupo firmado
   (`signed_xml`, antes vacío) y el `rEnviEventoDe` exacto con el evento en
@@ -531,7 +532,8 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   eventos que no es `rRetEnviEventoDe` (SOAP Fault, HTML, cuerpo truncado)
   ahora es `SifenUnexpectedResponseError`, resultado incierto, y ya no un
   error de validación que marcaba el evento como `failed`. El reintento de
-  un evento incierto sigue reenviándolo, como antes. Mientras un evento sigue
+  una inutilización incierta sigue reenviándola, como antes; el de una
+  cancelación o una nominación consulta antes el CDC (decisiones F70 y F73). Mientras un evento sigue
   en `submitting` y no pasaron cinco minutos desde que se guardó su request
   (el intento anterior puede seguir esperando al SIFEN), un intento nuevo
   del mismo job (reintento manual, despacho duplicado) no firma ni envía

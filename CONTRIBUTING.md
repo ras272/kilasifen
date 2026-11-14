@@ -18,6 +18,7 @@ SOAP transport). Contributions should improve:
 python -m venv .venv
 . .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 pip install -e ".[sign,transmision,test]"
+pip install build twine  # only for the packaging checks below
 ```
 
 ## Required checks before PR

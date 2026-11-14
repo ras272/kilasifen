@@ -2,7 +2,7 @@
 
 ## Fuente
 
-- Documento base: `C:/Users/rassj/Desktop/Guía de Mejores Prácticas para la Gestión del Envío de DE.pdf`
+- Documento base: Guía de Mejores Prácticas para la Gestión del Envío de DE (DNIT, oct-2024; enlace en `fuentes-oficiales.md`).
 - Enfoque: reglas de integracion asincrona por lote (`recibe-lote`, `consulta-lote`, `consulta` por CDC).
 
 ## Flujo de referencia
@@ -106,7 +106,7 @@
 - `map_lot_detail_status(raw_status)`:
   - Traduce `dEstRes` de `gResProcLote` a estado interno.
 - `can_resend_same_cdc(state)`:
-  - Aplica la regla anti-duplicado: solo permite reenvio con estado definitivo.
+  - Aplica la regla anti-duplicado: solo permite reenviar un CDC rechazado (`DE_REJECTED`); uno aprobado nunca se reenvia (1001/1002).
 
 ### Uso recomendado en worker async
 
