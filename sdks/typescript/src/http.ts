@@ -20,7 +20,8 @@ interface JsonRequestOptions extends RequestOptions {
 }
 
 export class HttpClient {
-  private readonly apiKey: string;
+  // A real private field: a logged or serialized client never shows the key.
+  readonly #apiKey: string;
   private readonly baseUrl: string;
   private readonly fetchImplementation: typeof globalThis.fetch;
   private readonly timeoutMs: number;
@@ -36,7 +37,7 @@ export class HttpClient {
     if (!fetchImplementation) {
       throw new TypeError("A Fetch API implementation is required");
     }
-    this.apiKey = options.apiKey;
+    this.#apiKey = options.apiKey;
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.fetchImplementation = fetchImplementation;
     this.timeoutMs = options.timeoutMs ?? 30_000;
@@ -46,7 +47,7 @@ export class HttpClient {
     const timeout = createTimeout(options.timeoutMs ?? this.timeoutMs, options.signal);
     const headers = new Headers(options.headers);
     headers.set("Accept", "application/json");
-    headers.set("X-API-Key", this.apiKey);
+    headers.set("X-API-Key", this.#apiKey);
     if (options.body !== undefined) {
       headers.set("Content-Type", "application/json");
     }
@@ -55,13 +56,19 @@ export class HttpClient {
     }
 
     let response: Response;
+    let body: JsonBody;
     try {
       response = await this.fetchImplementation(`${this.baseUrl}${path}`, {
         method: options.method ?? "GET",
         headers,
+        // A followed redirect would resend X-API-Key to whatever host it names.
+        redirect: "manual",
         signal: timeout.signal,
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       });
+      // The timeout and the caller's signal also cover reading the body.
+      body = await readJson(response);
+      if (!body.parsed && timeout.signal.aborted) throw body.error;
     } catch (error) {
       if (timeout.didTimeout()) {
         throw new KilaSifenConnectionError(
@@ -79,7 +86,6 @@ export class HttpClient {
       timeout.dispose();
     }
 
-    const body = await readJson(response);
     if (!response.ok) {
       throw errorFromResponse(response, body);
     }

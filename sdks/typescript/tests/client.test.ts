@@ -560,6 +560,63 @@ describe("KilaSifen client", () => {
     } satisfies Partial<KilaSifenConnectionError>);
   });
 
+  it("does not follow a redirect, so the API key never reaches another host", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        status: 307,
+        headers: { Location: "https://otro.example.test/v1/emitters" },
+      }),
+    );
+    const client = new KilaSifen({
+      apiKey: "sk_test_123",
+      baseUrl: "https://api.example.test",
+      fetch: fetchMock,
+    });
+
+    await expect(client.documents.get("emitter_1", "doc_1")).rejects.toMatchObject({
+      code: "sdk.http_error",
+      status: 307,
+      retryable: false,
+    } satisfies Partial<KilaSifenConnectionError>);
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("manual");
+  });
+
+  it("times out while the response body stalls", async () => {
+    // Headers arrive, the body never does: it only ends when the request aborts.
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          init?.signal?.addEventListener(
+            "abort",
+            () => controller.error(init.signal?.reason),
+            { once: true },
+          );
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+    const client = new KilaSifen({
+      apiKey: "sk_test_123",
+      baseUrl: "https://api.example.test",
+      fetch: fetchMock,
+      timeoutMs: 20,
+    });
+
+    await expect(client.documents.get("emitter_1", "doc_1")).rejects.toMatchObject({
+      code: "sdk.timeout",
+      retryable: true,
+    } satisfies Partial<KilaSifenConnectionError>);
+  });
+
+  it("keeps the API key out of a serialized client", () => {
+    const client = new KilaSifen({
+      apiKey: "sk_test_secreta",
+      baseUrl: "https://api.example.test",
+    });
+
+    expect(JSON.stringify(client)).not.toContain("sk_test_secreta");
+  });
+
   it("validates client and identifier inputs before transport", () => {
     expect(() => new KilaSifen({ apiKey: "", baseUrl: "https://api.example.test" })).toThrow(TypeError);
     const client = new KilaSifen({ apiKey: "key", baseUrl: "https://api.example.test" });

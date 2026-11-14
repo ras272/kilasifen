@@ -586,6 +586,9 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   `limits.concurrency_exceeded`) trae el header `Retry-After`, como ya lo
   traía el límite previo a la autenticación, y el contrato OpenAPI lo declara
   en todas las respuestas `429`.
+- SDK TypeScript: `timeoutMs` y la señal de quien llama cubren también la
+  lectura del body. Antes dejaban de valer al llegar los headers, y una
+  respuesta cuyo body no terminaba dejaba la llamada colgada sin límite.
 - SDK TypeScript: una respuesta de error sin envelope (por ejemplo el `502`
   HTML de un proxy) ya no se reporta como
   `KilaSifenConnectionError("sdk.invalid_response")` no reintentable, sino con
@@ -828,6 +831,13 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 - `SECURITY.md` deja un solo canal para reportar vulnerabilidades: el
   private vulnerability reporting de GitHub. Se quitó el correo del mantenedor
   anterior, que figuraba como segunda opción.
+- SDK TypeScript: el cliente ya no sigue redirecciones (`redirect: "manual"`).
+  Al seguir un `3xx` hacia otro host, `fetch` reenviaba el header `X-API-Key`
+  (sólo quita `Authorization`), y con un `307`/`308` también el body fiscal.
+  Un `3xx` llega ahora como `sdk.http_error`, no reintentable.
+- SDK TypeScript: la API key vive en un campo privado real (`#apiKey`). Antes
+  era una propiedad común en tiempo de ejecución y aparecía al registrar o
+  serializar el cliente (`console.log(kila)`, `JSON.stringify(kila)`).
 
 ### Documentation
 

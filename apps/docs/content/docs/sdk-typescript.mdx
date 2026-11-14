@@ -36,13 +36,13 @@ app cliente.
 | `documents` | `get`, `list`, `query`, `reconcile` |
 | `jobs` | `get` |
 | `queries` | `ruc` |
-| `events` | `cancel`, `inutilize`, `get` |
+| `events` | `cancel`, `nominate`, `inutilize`, `get` |
 | `webhooks` | `create`, `list`, `update`, `replay`, `sendTestEvent`, `getDelivery` |
 | `verifyWebhook` | Verifica la firma de una entrega antes de parsear el JSON. |
 
-Emisores, perfil fiscal, certificados, timbrados, la descarga del XML y del
-KuDE (`/xml`, `/kude`, `/kude/data`) y `/v1/auth/check` todavía no tienen
-método: usá la API HTTP directamente (ver la [referencia](/docs/api-reference)).
+Emisores, perfil fiscal, certificados, timbrados, el reintento de un job
+(`POST …/jobs/{job_id}/retry`), la descarga del XML y del KuDE (`/xml`,
+`/kude`, `/kude/data`) y `/v1/auth/check` todavía no tienen método: usá la API HTTP directamente (ver la [referencia](/docs/api-reference)).
 
 ## Emitir una factura
 

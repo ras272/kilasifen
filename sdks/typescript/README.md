@@ -236,8 +236,9 @@ documento.
 
 ## Eventos fiscales
 
-La cancelación y la inutilización de un rango también son recursos tipados;
-no hace falta armar un payload raw.
+La cancelación, la nominación de una factura innominada (`events.nominate`) y
+la inutilización de un rango también son recursos tipados; no hace falta armar
+un payload raw.
 
 ```ts
 await kila.events.cancel("emitter_123", "document_123", {
@@ -263,7 +264,7 @@ console.log(inutilization.data.warnings); // por ejemplo ["inutilization.extempo
 const endpoint = await kila.webhooks.create("emitter_123", {
   url: "https://erp.example.com/webhooks/kila",
   secret: process.env.KILASIFEN_WEBHOOK_SECRET!,
-  event_subscriptions: ["document.*"],
+  event_subscriptions: ["document.*", "numbering.inutilized"],
   retry_policy: { max_attempts: 5 },
 });
 
@@ -282,10 +283,13 @@ await kila.webhooks.replay("emitter_123", endpoint.data.webhook_endpoint.id, {
 ```
 
 `event_subscriptions` se compara por igualdad o por prefijo con `.*`.
-`document.*` recibe todos los cambios de estado, incluidos
-`document.approved_with_observation` (un DTE aprobado) y `document.cancelled`;
-una lista como `["document.approved", "document.rejected"]` no los recibe. Un
-tipo mal escrito no se rechaza: simplemente nunca recibe entregas.
+`document.*` recibe todos los eventos de documento, incluidos
+`document.approved_with_observation` (un DTE aprobado), `document.cancelled` y
+`document.nominated`; una lista como
+`["document.approved", "document.rejected"]` no los recibe. La inutilización
+no entra en `document.*`: llega como `numbering.inutilized`, con los
+`document_ids` que pasan a `inutilized`. Un tipo mal escrito no se rechaza:
+simplemente nunca recibe entregas.
 
 El replay nunca acepta un tipo de evento ni un payload: copia el evento
 guardado de una entrega existente (mismo `type`, `data` y `occurred_at`) con un
@@ -328,6 +332,10 @@ if (isKilaSifenError(error) && error.code === "request.validation_failed") {
 }
 ```
 
+El cliente no sigue redirecciones: un `3xx` llega como `sdk.http_error`, porque
+seguirlo reenviaría la API key al host de destino. Si lo ves, revisá `baseUrl`.
+El `timeoutMs` cubre la solicitud completa, incluida la lectura del body.
+
 `KilaSifenConnectionError` representa timeouts (`sdk.timeout`), errores de red
 (`sdk.connection_error`), bodies exitosos ilegibles (`sdk.invalid_response`) y
 errores HTTP que llegan sin envelope (`sdk.http_error`, por ejemplo un `502`
@@ -356,12 +364,20 @@ const verification = await verifyWebhook({
   },
 });
 
-if (!verification.valid) {
+if (!verification.valid && verification.reason !== "duplicate_delivery") {
   throw new Error(`Webhook inválido: ${verification.reason}`);
 }
 
-const event = JSON.parse(rawBody);
+if (verification.valid) {
+  const event = JSON.parse(rawBody);
+  // Procesá el evento y guardá verification.deliveryId en la misma transacción.
+}
+// Con "duplicate_delivery" ya lo procesaste: respondé 2xx sin repetir el efecto.
 ```
+
+Una entrega repetida no es un error: KilaSifen reintenta cuando tu respuesta no
+llegó a tiempo, y si le respondés con un error la sigue reintentando hasta
+agotar los intentos.
 
 El verificador controla la versión de la firma, la tolerancia del timestamp
 (cinco minutos por defecto), la firma HMAC-SHA256 `v1` y, si lo pasás, el
