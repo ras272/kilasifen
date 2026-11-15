@@ -6,7 +6,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span className="brand-wordmark">
-          KilaSifen <small>DOCS</small>
+          KilaSifen <small>Docs</small>
         </span>
       )}
     </span>

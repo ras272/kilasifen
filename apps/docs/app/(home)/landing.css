@@ -1,0 +1,185 @@
+/* Portada: una pantalla negra con el campo ASCII de components/ascii-field.tsx
+   arriba y el texto apoyado abajo, todo en Geist Mono. */
+@import '@fontsource-variable/geist-mono/wght.css';
+
+:root {
+  --night: oklch(11% 0 0);
+  --night-ink: oklch(96% 0 0);
+  --night-muted: oklch(78% 0 0);
+  --night-faint: oklch(64% 0 0);
+  --night-rule: oklch(30% 0 0);
+  --night-field: oklch(70% 0 0);
+  --night-signal: oklch(84% 0 0);
+  --font-landing: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+  --font-ascii: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+  --gutter-landing: clamp(1.25rem, 5vw, 4rem);
+}
+
+html:has(.landing),
+body:has(.landing) {
+  background: var(--night);
+}
+
+.landing {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+  overflow: clip;
+  background: var(--night);
+  color: var(--night-ink);
+  font-family: var(--font-landing);
+}
+
+.landing-field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: var(--night-field);
+  font-family: var(--font-ascii);
+  font-size: 13px;
+  opacity: 0.6;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, transparent 2rem, black 7rem, black 42%, transparent 66%);
+}
+
+.landing-bar,
+.landing-hero {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter-landing);
+}
+
+.landing-bar {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.landing .brand { color: var(--night-ink); }
+.landing .brand-mark { background: var(--night-ink); color: var(--night); font-family: var(--font-landing); }
+.landing .brand-wordmark { font-family: var(--font-landing); font-weight: 600; letter-spacing: -0.02em; }
+.landing .brand-wordmark small { color: var(--night-faint); font-family: var(--font-landing); }
+
+.landing-home,
+.landing-links a {
+  border-radius: 0.25rem;
+  text-decoration: none;
+}
+
+.landing-links {
+  display: flex;
+  gap: 1.75rem;
+}
+
+.landing-links a {
+  color: var(--night-muted);
+  transition: color 180ms ease-out;
+}
+
+.landing-links a:hover { color: var(--night-ink); }
+
+/* El texto se apoya abajo; el ASCII ocupa la parte de arriba */
+.landing-hero {
+  grid-row: 2;
+  align-self: end;
+  padding-block: 2rem 1.5rem;
+}
+
+.landing h1 {
+  max-width: 22ch;
+  margin: 0;
+  color: var(--night-ink);
+  font-family: var(--font-landing);
+  font-size: clamp(2.125rem, 5vw, 4.5rem);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.landing-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.5rem 3rem;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--night-rule);
+}
+
+.landing-lead,
+.landing-note {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.landing-lead { max-width: 44ch; color: var(--night-muted); }
+.landing-note { max-width: 38ch; color: var(--night-faint); }
+
+.landing-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 0.25rem;
+  background: var(--night-ink);
+  color: var(--night);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 180ms ease-out;
+}
+
+.landing-action:hover { background: var(--night-signal); }
+.landing-action:active { transform: translateY(1px); }
+
+.ascii-toggle {
+  grid-row: 3;
+  justify-self: end;
+  margin: 0 var(--gutter-landing) 1.25rem 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--night-faint);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.ascii-toggle:hover { color: var(--night-ink); text-decoration: underline; }
+
+.landing :focus-visible {
+  outline: 2px solid var(--night-signal);
+  outline-offset: 4px;
+}
+
+@media (max-width: 60rem) {
+  .landing-strip { grid-template-columns: minmax(0, 1fr); }
+  .landing-action { justify-self: start; }
+}
+
+@media (max-width: 40rem) {
+  .landing-field {
+    font-size: 12px;
+    mask-image: linear-gradient(to bottom, transparent 3rem, black 7rem, black 30%, transparent 48%);
+  }
+
+  .landing-links { gap: 1rem; }
+  .landing .brand-wordmark small { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-toggle { visibility: hidden; }
+  .landing-action:active { transform: none; }
+}

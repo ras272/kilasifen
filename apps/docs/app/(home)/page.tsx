@@ -1,29 +1,39 @@
-import { AsciiArt } from '@/components/ui/sss';
-import { ArrowRight } from 'lucide-react';
+import { AsciiField } from '@/components/ascii-field';
+import { Brand } from '@/components/brand';
+import { gitConfig } from '@/lib/shared';
 import Link from 'next/link';
 
 export default function HomePage() {
   return (
-    <main className="landing-shell">
-      <section className="simple-hero">
-        <AsciiArt className="simple-hero-media" />
-        <div className="simple-hero-shade" aria-hidden="true" />
+    <div className="landing">
+      <AsciiField className="landing-field" />
 
-        <div className="simple-hero-content">
-          <p className="availability">
-            <span aria-hidden="true" /> Código abierto (MIT) · Autohospedado · Alpha
+      <header className="landing-bar">
+        <Link className="landing-home" href="/" aria-label="KilaSifen Docs, inicio">
+          <Brand />
+        </Link>
+        <nav className="landing-links" aria-label="Principal">
+          <Link href="/docs">Documentación</Link>
+          <a href={`https://github.com/${gitConfig.user}/${gitConfig.repo}`}>GitHub</a>
+        </nav>
+      </header>
+
+      <main className="landing-hero">
+        <h1>Una API sencilla para conectar con SIFEN.</h1>
+        <div className="landing-strip">
+          <p className="landing-lead">
+            Vos enviás la venta; KilaSifen arma el XML, lo firma, lo transmite a SIFEN y sigue
+            su estado.
           </p>
-          <h1>Una API sencilla para conectar con SIFEN.</h1>
-          <p className="simple-hero-copy">
-            Vos enviás la venta; KilaSifen arma el XML, lo firma, lo transmite a
-            SIFEN y sigue su estado. Lo instalás y operás en tu propia
-            infraestructura.
+          <p className="landing-note">
+            Código abierto (MIT). Lo instalás y operás en tu propia infraestructura. Está en
+            alpha.
           </p>
-          <Link className="simple-hero-action" href="/docs/inicio-rapido">
-            Comenzar <ArrowRight aria-hidden="true" size={18} />
+          <Link className="landing-action" href="/docs/inicio-rapido">
+            Comenzar
           </Link>
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
