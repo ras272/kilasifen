@@ -48,7 +48,7 @@ def ephemeral_test_certificate() -> Iterator[None]:
             x509.NameAttribute(NameOID.COUNTRY_NAME, "PY"),
             x509.NameAttribute(NameOID.ORGANIZATION_NAME, "KilaSifen Test Only"),
             x509.NameAttribute(NameOID.COMMON_NAME, "Ephemeral Test Certificate"),
-            x509.NameAttribute(NameOID.SERIAL_NUMBER, "80024135"),
+            x509.NameAttribute(NameOID.SERIAL_NUMBER, "44444401"),
         ]
     )
     certificate = (

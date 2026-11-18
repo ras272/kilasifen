@@ -164,7 +164,7 @@ APERTURA_SOBRE = (
 CIERRE_SOBRE = b"</soap:Body></soap:Envelope>"
 
 FECHA_PROCESO = "2026-03-14T09:26:53-03:00"
-RUC_NORMALIZADO = "80024135"
+RUC_NORMALIZADO = "44444401"
 
 SERVICIOS = (
     "recep_de",
@@ -3114,7 +3114,7 @@ CASOS_REQUEST_POR_CONSULTA = [
 
 CASOS_CONSULTA_SIN_PREFIJOS = [
     pytest.param(
-        lambda c: c.consultar_ruc("80024135-5"),
+        lambda c: c.consultar_ruc("44444401-7"),
         f'<rResEnviConsRUC xmlns="{NS_SIFEN}"><dCodRes>0502</dCodRes>'
         "<dMsgRes>RUC encontrado</dMsgRes></rResEnviConsRUC>",
         "rEnviConsRUC",
@@ -3200,7 +3200,7 @@ class TestConsultaSIFEN:
     def test_consultar_ruc_rechaza_guion_sin_dv(self, consulta: Any) -> None:
         """L27."""
         with pytest.raises(ValueError, match="formato no valido"):
-            consulta.consultar_ruc("80024135-")
+            consulta.consultar_ruc("44444401-")
 
     def test_consultar_de_devuelve_respuesta_del_cliente(
         self, consulta: Any, cliente_soap_falso: ClienteSoapFalso
@@ -3254,7 +3254,7 @@ class TestConsultaSIFEN:
     ) -> None:
         """L31."""
         cliente_soap_falso.respuesta = _respuesta_ruc()
-        resultado = consulta.consultar_ruc("80024135-5")
+        resultado = consulta.consultar_ruc("44444401-7")
         assert resultado.dCodRes == "0502"
         assert cliente_soap_falso.envios[0].dRUCCons == RUC_NORMALIZADO
 
@@ -3268,7 +3268,7 @@ class TestConsultaSIFEN:
         consulta_segura = Registrador(recuperada)
         consulta._send_safe_query = consulta_segura
 
-        resultado = consulta.consultar_ruc("80024135-5")
+        resultado = consulta.consultar_ruc("44444401-7")
 
         assert resultado is recuperada
         assert limpiezas.llamadas == [((), {})]
@@ -3433,12 +3433,12 @@ class TestConsultaSIFEN:
     @pytest.mark.parametrize(
         "entrada, esperado",
         [
-            (" 80024135 ", RUC_NORMALIZADO),
-            ("800 241 35", RUC_NORMALIZADO),
-            ("80024135-5", RUC_NORMALIZADO),
+            (" 44444401 ", RUC_NORMALIZADO),
+            ("444 444 01", RUC_NORMALIZADO),
+            ("44444401-7", RUC_NORMALIZADO),
             ("12345", "12345"),
-            (80024135, RUC_NORMALIZADO),
-            ("80024135-55", RUC_NORMALIZADO),
+            (44444401, RUC_NORMALIZADO),
+            ("44444401-75", RUC_NORMALIZADO),
             ("ABCDE", "ABCDE"),
         ],
     )
@@ -3461,7 +3461,7 @@ class TestConsultaSIFEN:
             ("123456789-0", "de 5 a 8 caracteres"),
             ("1-2-3", "formato no valido"),
             ("-5", "formato no valido"),
-            ("80024135-", "formato no valido"),
+            ("44444401-", "formato no valido"),
         ],
     )
     def test_consultar_ruc_normalizacion_rechazos(
@@ -3674,7 +3674,7 @@ class TestConsultaSIFEN:
         consulta_segura = Registrador(_respuesta_ruc())
         consulta._send_safe_query = consulta_segura
 
-        consulta.consultar_ruc("80024135-5")
+        consulta.consultar_ruc("44444401-7")
 
         ((servicio, solicitud, tipo),) = consulta_segura.argumentos
         assert servicio == "cons_ruc"
@@ -3761,7 +3761,7 @@ class TestIntegracionSinRed:
         """N45."""
         red = red_simulada(RespuestaHttpFalsa(_sobre_soap12(CUERPO_RUC_PREFIJADO)))
 
-        resultado = consulta.consultar_ruc("80024135-5")
+        resultado = consulta.consultar_ruc("44444401-7")
 
         assert isinstance(resultado, RResEnviConsRuc)
         assert resultado.dCodRes == "0502"
@@ -3782,7 +3782,7 @@ class TestIntegracionSinRed:
             RespuestaHttpFalsa(_sobre_soap12(CUERPO_RUC_PREFIJADO)),
         )
 
-        resultado = consulta.consultar_ruc("80024135-5")
+        resultado = consulta.consultar_ruc("44444401-7")
 
         assert isinstance(resultado, RResEnviConsRuc)
         assert resultado.dCodRes == "0502"
@@ -3797,7 +3797,7 @@ class TestIntegracionSinRed:
             RespuestaHttpFalsa(_sobre_soap12(CUERPO_RET_ENVI_DE_PREFIJADO))
         )
         with pytest.raises(SifenUnexpectedResponseError) as error:
-            consulta.consultar_ruc("80024135-5")
+            consulta.consultar_ruc("44444401-7")
         assert error.value.expected_root == "rResEnviConsRUC"
         assert error.value.actual_root == "rRetEnviDe"
         assert error.value.code == "0160"
@@ -3817,7 +3817,7 @@ class TestIntegracionSinRed:
             **credenciales_ficticias, max_retries=2, retry_backoff=0
         ) as consulta_reintentos:
             with pytest.raises(SifenUnexpectedResponseError):
-                consulta_reintentos.consultar_ruc("80024135-5")
+                consulta_reintentos.consultar_ruc("44444401-7")
         assert len(red.llamadas) == 4
         identificadores = {_did_enviado(llamada.data) for llamada in red.llamadas}
         assert len(identificadores) == 1
@@ -4058,7 +4058,7 @@ OPERACIONES_CON_RESPUESTA = [
     ),
     pytest.param(
         ConsultaSIFEN,
-        lambda t: t.consultar_ruc("80024135-5"),
+        lambda t: t.consultar_ruc("44444401-7"),
         "rResEnviConsRUC",
         2,  # el sobre inesperado activa la reconexion de consultar_ruc
         id="consultar_ruc",

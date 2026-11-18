@@ -18,8 +18,8 @@ señalar la contradicción en el commit o PR.
    o a través de `kilasifen.engine.firma.sign_xml`. No se escribe una segunda
    implementación de firma.
 4. Los tests no hacen llamadas de red ni usan datos, RUC, CSC o certificados
-   reales. Quedan excepciones heredadas que hay que limpiar (ver «Deuda
-   conocida»); no se suman nuevas.
+   reales. La única red es el chequeo opcional de XSD
+   (`CHECK_SCHEMA_UPDATES=1`).
 5. Clean-room: no vuelve al repositorio nada del import original de terceros
    (ver la sección «Regla clean-room»).
 6. Los envíos de DE y de eventos no se reintentan a ciegas ante un resultado
@@ -369,6 +369,10 @@ reservado a administradores de la plataforma.
   las constantes del registro. Una muestra nueva se registra ahí con datos
   ficticios coherentes (RUC con DV válido, CDC calculado con
   `sdk.fiscal.generate_cdc`).
+- Emisores y receptores de prueba usan los datos ficticios de
+  `kilasifen/testing/typed_documents.py` (emisor `44444401-7`
+  «EMISOR FICTICIO SA», receptor `80025298-5` «CLIENTE FICTICIO SA»), también
+  en los ejemplos de `docs/examples` y en el certificado efímero.
 - Los tests de transporte usan dobles (sesiones y transportes falsos); nunca
   llegan al SIFEN, ni siquiera al ambiente de pruebas. La única excepción es el
   chequeo de XSD activado con `CHECK_SCHEMA_UPDATES=1`.
@@ -502,14 +506,9 @@ Plataforma (hallazgos de auditoría pendientes):
 
 Proyecto:
 
-- `tests/test_ares_de_test_xml.py` ejercita
-  `docs/examples/send_ares_factura_test.py`, que trae RUC, razón social y
-  timbrado con aspecto de datos reales de un contribuyente; el certificado
-  efímero de `conftest.py` usa ese mismo RUC. Hay que pasarlos a datos
-  ficticios. El mismo emisor (80024135) y el receptor 80069563 siguen en
-  fixtures anteriores (escenarios de `kilasifen/testing/typed_contract_scenarios.py`,
-  goldens y emisores de prueba de `tests/api`); los tests nuevos usan los
-  ficticios de `kilasifen/testing/typed_documents.py`.
+- El historial de git todavía contiene el RUC, la razón social y el timbrado
+  de un contribuyente real que usaban los fixtures hasta el 2026-11-17. El
+  árbol actual ya no los tiene; borrarlos del historial exige reescribirlo.
 - El workflow `.github/workflows/tests.yml` (push a `main`, PR contra
   cualquier rama y semanal) nunca completó una corrida por fallas de arranque
   a nivel de cuenta. No afirmar que el CI está en verde: validar localmente.

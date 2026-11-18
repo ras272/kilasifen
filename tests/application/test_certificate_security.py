@@ -22,13 +22,13 @@ _TEST_CERTIFICATE_PASSWORD = "test1234"
         (
             _REFERENCE_NOW + timedelta(days=1),
             _REFERENCE_NOW + timedelta(days=2),
-            "80024135",
+            "44444401",
             "certificates.not_yet_valid",
         ),
         (
             _REFERENCE_NOW - timedelta(days=2),
             _REFERENCE_NOW - timedelta(days=1),
-            "80024135",
+            "44444401",
             "certificates.expired",
         ),
         (
@@ -66,7 +66,7 @@ def test_activation_rejection_keeps_cached_signers() -> None:
     certificate = _certificate(
         valid_from=_REFERENCE_NOW - timedelta(days=2),
         valid_until=_REFERENCE_NOW - timedelta(days=1),
-        detected_ruc="80024135",
+        detected_ruc="44444401",
     )
     evict = Mock()
     service = _service(certificate, evict_cached_signers=evict)
@@ -81,7 +81,7 @@ def test_activation_evicts_decrypted_keys_from_the_signer_cache() -> None:
     certificate = _certificate(
         valid_from=_REFERENCE_NOW - timedelta(days=1),
         valid_until=_REFERENCE_NOW + timedelta(days=1),
-        detected_ruc="80024135",
+        detected_ruc="44444401",
     )
     pkcs12_data = _TEST_CERTIFICATE_PATH.read_bytes()
     cached_before = get_pkcs12_signer(pkcs12_data, _TEST_CERTIFICATE_PASSWORD)
@@ -108,8 +108,8 @@ def _service(
     emitter_repository.get.return_value = Emitter(
         id=certificate.emitter_id,
         external_id="erp-test",
-        ruc="80024135",
-        dv="5",
+        ruc="44444401",
+        dv="7",
         legal_name="Test Only",
         tax_environment="test",
         status="active",

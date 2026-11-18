@@ -111,10 +111,10 @@ def seeded_ids(client: TestClient) -> dict[str, str]:
         "/v1/emitters",
         headers=headers,
         json={
-            "external_id": "erp-ares",
-            "ruc": "80024135",
-            "dv": "5",
-            "legal_name": "ARES PARAGUAY SRL",
+            "external_id": "erp-emisor",
+            "ruc": "44444401",
+            "dv": "7",
+            "legal_name": "EMISOR FICTICIO SA",
             "tax_environment": "test",
             "csc": "ABCD0000000000000000000000000000",
             "csc_id": "0001",
@@ -150,7 +150,7 @@ def seeded_ids(client: TestClient) -> dict[str, str]:
         f"/v1/emitters/{emitter_id}/stampings",
         headers=headers,
         json={
-            "number": "80024135",
+            "number": "44444401",
             "start_date": "2024-03-11",
             "end_date": None,
         },
@@ -224,7 +224,7 @@ def test_admin_pages_render_with_operational_data(
     detail_page = client.get(f"/admin/emitters/{emitter_id}", headers=headers)
 
     assert emitters_page.status_code == 200
-    assert "ARES PARAGUAY SRL" in emitters_page.text
+    assert "EMISOR FICTICIO SA" in emitters_page.text
     assert documents_page.status_code == 200
     assert "erp-admin-1" in documents_page.text
     assert jobs_page.status_code == 200

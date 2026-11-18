@@ -19,7 +19,7 @@ from kilasifen.infrastructure.sifen.query import (
 )
 
 _NS = "http://ekuatia.set.gov.py/sifen/xsd"
-_CDC = "01800241355001001000000012026042711234567893"
+_CDC = "01444444017001001000000012026042711234567895"
 
 
 class _Emitter:

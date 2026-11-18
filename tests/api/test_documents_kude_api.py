@@ -59,7 +59,7 @@ def _create_emitter(
     external_id: str,
     ruc: str,
     dv: str,
-    legal_name: str = "ARES PARAGUAY SRL",
+    legal_name: str = "EMISOR FICTICIO SA",
     csc: str | None = _CSC,
     csc_id: str | None = _CSC_ID,
 ) -> dict:
@@ -184,7 +184,7 @@ def test_kude_is_available_for_approved_and_in_flight_documents(
 
 
 def test_get_kude_returns_pdf(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     document = _create_document_with_signed_xml(
         client,
         emitter_id=emitter["id"],
@@ -201,7 +201,7 @@ def test_get_kude_returns_pdf(client: TestClient):
 
 
 def test_get_kude_isolates_documents_across_emitters(client: TestClient):
-    emitter_a = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter_a = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     emitter_b = _create_emitter(client, external_id="erp-b", ruc="80111111", dv="0")
     document = _create_document_with_signed_xml(
         client,
@@ -220,8 +220,8 @@ def test_get_kude_requires_emitter_csc(client: TestClient):
     emitter = _create_emitter(
         client,
         external_id="erp-no-csc",
-        ruc="80024135",
-        dv="5",
+        ruc="44444401",
+        dv="7",
         csc=None,
         csc_id=None,
     )
@@ -240,7 +240,7 @@ def test_get_kude_requires_emitter_csc(client: TestClient):
 
 
 def test_get_kude_requires_signed_xml(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     response = client.post(
         f"/v1/emitters/{emitter['id']}/documents",
         headers={"X-API-Key": API_KEY},
@@ -262,7 +262,7 @@ def test_get_kude_requires_signed_xml(client: TestClient):
 
 
 def test_get_kude_data_returns_normalized_factura(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     document = _create_document_with_signed_xml(
         client,
         emitter_id=emitter["id"],
@@ -279,11 +279,11 @@ def test_get_kude_data_returns_normalized_factura(client: TestClient):
     assert body["tipo_label"] == "KuDE de Factura Electrónica"
     assert body["ambiente"] == "test"
     assert body["ambiente_warning"]
-    assert body["cdc"]["raw"].startswith("01800241355")
+    assert body["cdc"]["raw"].startswith("01444444017")
     assert len(body["cdc"]["groups"]) == 11
-    assert body["emisor"]["ruc"] == "80024135"
-    assert body["receptor"]["ruc"] == "80069563"
-    assert body["receptor"]["razon_social"] == "TIPS SA"
+    assert body["emisor"]["ruc"] == "44444401"
+    assert body["receptor"]["ruc"] == "80025298"
+    assert body["receptor"]["razon_social"] == "CLIENTE FICTICIO SA"
     assert body["receptor"]["naturaleza"] == "contribuyente"
     assert body["items"][0]["valor_10"] != "0"
     assert body["totales"]["total_general_guaranies"] != "0"
@@ -294,7 +294,7 @@ def test_get_kude_data_returns_normalized_factura(client: TestClient):
 
 
 def test_get_kude_data_returns_normalized_nota_credito(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     document = _create_document_with_signed_xml(
         client,
         emitter_id=emitter["id"],
@@ -317,7 +317,7 @@ def test_get_kude_data_returns_normalized_nota_credito(client: TestClient):
 
 
 def test_get_kude_data_returns_normalized_nota_debito(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     document = _create_document_with_signed_xml(
         client,
         emitter_id=emitter["id"],
@@ -338,7 +338,7 @@ def test_get_kude_data_returns_normalized_nota_debito(client: TestClient):
 
 
 def test_get_kude_data_isolates_documents_across_emitters(client: TestClient):
-    emitter_a = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter_a = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     emitter_b = _create_emitter(client, external_id="erp-b", ruc="80111111", dv="0")
     document = _create_document_with_signed_xml(
         client,
@@ -357,8 +357,8 @@ def test_get_kude_data_requires_emitter_csc(client: TestClient):
     emitter = _create_emitter(
         client,
         external_id="erp-no-csc",
-        ruc="80024135",
-        dv="5",
+        ruc="44444401",
+        dv="7",
         csc=None,
         csc_id=None,
     )
@@ -377,7 +377,7 @@ def test_get_kude_data_requires_emitter_csc(client: TestClient):
 
 
 def test_get_kude_data_does_not_expose_csc(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     document = _create_document_with_signed_xml(
         client,
         emitter_id=emitter["id"],
@@ -396,7 +396,7 @@ def test_get_kude_data_does_not_expose_csc(client: TestClient):
 
 
 def test_get_kude_data_qr_is_the_dcarqr_of_the_signed_xml(client: TestClient):
-    emitter = _create_emitter(client, external_id="erp-a", ruc="80024135", dv="5")
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
     document = _create_document_with_signed_xml(
         client,
         emitter_id=emitter["id"],

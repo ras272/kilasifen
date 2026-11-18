@@ -25,7 +25,7 @@ def _reception_answer(protocol_children: str) -> bytes:
 
     return (
         f'<rRetEnviDe xmlns="{_NS}"><rProtDe>'
-        "<Id>01800241355001001000000012026042711234567893</Id>"
+        "<Id>01444444017001001000000012026042711234567895</Id>"
         "<dFecProc>2026-10-01T10:15:00-03:00</dFecProc>"
         f"{protocol_children}"
         "</rProtDe></rRetEnviDe>"
@@ -168,7 +168,7 @@ def test_live_document_transport_disables_automatic_mutation_retries() -> None:
     assert outcome.sifen_status == "approved"
 
 
-_CDC = "01800241355001001000000012026042711234567893"
+_CDC = "01444444017001001000000012026042711234567895"
 _SIGNED_XML = (
     '<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
     f'<DE Id="{_CDC}"/>'

@@ -126,10 +126,10 @@ def test_process_document_job_hydrates_job_and_document_context(tmp_path) -> Non
 
         emitter = Emitter(
             id="emitter-1",
-            external_id="erp-ares",
-            ruc="80024135",
-            dv="5",
-            legal_name="ARES PARAGUAY SRL",
+            external_id="erp-emisor",
+            ruc="44444401",
+            dv="7",
+            legal_name="EMISOR FICTICIO SA",
             tax_environment="test",
             status="active",
             csc=None,
@@ -168,7 +168,7 @@ def test_process_document_job_hydrates_job_and_document_context(tmp_path) -> Non
             fingerprint="fingerprint",
             serial_number=None,
             subject_summary=None,
-            detected_ruc="80024135",
+            detected_ruc="44444401",
             valid_from=None,
             valid_until=None,
             is_active=True,
@@ -179,7 +179,7 @@ def test_process_document_job_hydrates_job_and_document_context(tmp_path) -> Non
         stamping = Stamping(
             id="stamp-1",
             emitter_id="emitter-1",
-            number="80024135",
+            number="44444401",
             start_date=datetime(2024, 3, 11, tzinfo=timezone.utc).date(),
             end_date=None,
             is_active=True,

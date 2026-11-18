@@ -251,7 +251,7 @@ def test_build_qr_payload_rejects_both_receptor_identifiers():
         _mt_payload(d_num_id_rec="1234567")
 
 
-@pytest.mark.parametrize("ruc", ["80069563-1", "01234567", "12", "123456789"])
+@pytest.mark.parametrize("ruc", ["80025298-5", "01234567", "12", "123456789"])
 def test_build_qr_payload_rejects_a_d206_outside_truc(ruc):
     with pytest.raises(ValueError, match="D206"):
         _mt_payload(d_ruc_rec=ruc)

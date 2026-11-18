@@ -9,13 +9,13 @@ EXAMPLE_PATH = (
     Path(__file__).resolve().parents[1]
     / "docs"
     / "examples"
-    / "send_ares_factura_test.py"
+    / "send_factura_test.py"
 )
 
 
 def _load_module():
     spec = importlib.util.spec_from_file_location(
-        "send_ares_factura_test",
+        "send_factura_test",
         EXAMPLE_PATH,
     )
     assert spec is not None
@@ -31,8 +31,8 @@ def test_build_unsigned_de_base_has_required_v150_fields():
     xml = module.build_unsigned_de_base(
         numero_documento="0000001",
         fecha_emision="2026-04-24T12:00:00",
-        timbrado="17094237",
-        fecha_inicio_timbrado="2025-07-07",
+        timbrado="12345678",
+        fecha_inicio_timbrado="2024-03-11",
         codigo_seguridad="482019375",
         codigo_actividad="82999",
         descripcion_actividad="OTRAS ACTIVIDADES DE SERVICIOS DE APOYO A EMPRESAS N.C.P.",
@@ -41,7 +41,7 @@ def test_build_unsigned_de_base_has_required_v150_fields():
     ns = {"s": "http://ekuatia.set.gov.py/sifen/xsd"}
 
     assert root.find("s:DE/s:dSisFact", ns).text == "1"
-    assert root.find("s:DE/s:gTimb/s:dNumTim", ns).text == "17094237"
+    assert root.find("s:DE/s:gTimb/s:dNumTim", ns).text == "12345678"
     assert root.find("s:DE/s:gDatGralOpe/s:gEmis/s:gActEco/s:cActEco", ns).text == "82999"
     assert root.find("s:DE/s:gDtipDE/s:gCamFE/s:dDesIndPres", ns).text == "Operación presencial"
     assert root.find("s:DE/s:gDatGralOpe/s:gDatRec/s:iTiContRec", ns).text == "2"
@@ -61,13 +61,13 @@ def test_finalize_signed_de_places_signature_before_qr():
     module = _load_module()
     ns = "http://ekuatia.set.gov.py/sifen/xsd"
     ds = "http://www.w3.org/2000/09/xmldsig#"
-    cdc = "01800241355001001000000122026042411234567899"
+    cdc = "01444444017001001000000122026042411234567891"
     signed = (
         f'<rDE xmlns="{ns}"><dVerFor>150</dVerFor><DE Id="{cdc}">'
         "<gTimb><iTiDE>1</iTiDE></gTimb>"
         "<gDatGralOpe><dFeEmiDE>2026-04-24T12:00:00</dFeEmiDE>"
         "<gOpeCom><iTImp>1</iTImp></gOpeCom>"
-        "<gDatRec><iNatRec>1</iNatRec><dRucRec>80069563</dRucRec></gDatRec>"
+        "<gDatRec><iNatRec>1</iNatRec><dRucRec>80025298</dRucRec></gDatRec>"
         "</gDatGralOpe>"
         "<gDtipDE><gCamItem/></gDtipDE>"
         "<gTotSub><dTotGralOpe>110000.00000000</dTotGralOpe>"

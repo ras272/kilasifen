@@ -255,7 +255,7 @@ def _seed_emitter(
     *,
     status: str,
     emitter_id: str = "emitter-1",
-    ruc: str = "80024135",
+    ruc: str = "44444401",
 ) -> None:
     with session_scope(session_factory) as session:
         SqlAlchemyEmitterRepository(session).save(
@@ -263,7 +263,7 @@ def _seed_emitter(
                 id=emitter_id,
                 external_id=f"erp-{emitter_id}",
                 ruc=ruc,
-                dv="5",
+                dv="7",
                 legal_name="EMISOR FICTICIO SA",
                 tax_environment="test",
                 status=status,

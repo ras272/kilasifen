@@ -640,10 +640,10 @@ class _NoopWebhookQueue:
 def _seed_emitter(session_factory, encryption_key: str) -> None:
     emitter = Emitter(
         id="emitter-1",
-        external_id="erp-ares",
-        ruc="80024135",
-        dv="5",
-        legal_name="ARES PARAGUAY SRL",
+        external_id="erp-emisor",
+        ruc="44444401",
+        dv="7",
+        legal_name="EMISOR FICTICIO SA",
         tax_environment="test",
         status="active",
         csc="ABCD0000000000000000000000000000",

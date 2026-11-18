@@ -1,4 +1,4 @@
-"""Build and send a real ARES factura XML to SIFEN TEST.
+"""Build and send a fictitious factura XML to SIFEN TEST.
 
 This script is intentionally TEST-only. It builds a v150-like DE as raw XML
 because current generated FE bindings still miss some DE_v150 fields required
@@ -63,8 +63,8 @@ def build_unsigned_de_base(
 ) -> bytes:
     cdc = generate_cdc(
         i_tide=1,
-        d_ruc_em="80024135",
-        d_dv_emi=5,
+        d_ruc_em="44444401",
+        d_dv_emi=7,
         d_est=establecimiento,
         d_pun_exp=punto_expedicion,
         d_num_doc=numero_documento,
@@ -114,10 +114,10 @@ def build_unsigned_de_base(
     _el(gopecom, "dDesMoneOpe", "Guarani")
 
     gemis = _el(gdat, "gEmis")
-    _el(gemis, "dRucEm", "80024135")
-    _el(gemis, "dDVEmi", "5")
+    _el(gemis, "dRucEm", "44444401")
+    _el(gemis, "dDVEmi", "7")
     _el(gemis, "iTipCont", "2")
-    _el(gemis, "dNomEmi", "ARES PARAGUAY SRL")
+    _el(gemis, "dNomEmi", "EMISOR FICTICIO SA")
     _el(gemis, "dDirEmi", "ASUNCION")
     _el(gemis, "dNumCas", "0")
     _el(gemis, "cDepEmi", "1")
@@ -136,9 +136,9 @@ def build_unsigned_de_base(
     _el(grec, "cPaisRec", "PRY")
     _el(grec, "dDesPaisRe", "Paraguay")
     _el(grec, "iTiContRec", "2")
-    _el(grec, "dRucRec", "80069563")
-    _el(grec, "dDVRec", "1")
-    _el(grec, "dNomRec", "TIPS S.A")
+    _el(grec, "dRucRec", "80025298")
+    _el(grec, "dDVRec", "5")
+    _el(grec, "dNomRec", "CLIENTE FICTICIO SA")
 
     gdtip = _el(de, "gDtipDE")
     gcamfe = _el(gdtip, "gCamFE")
@@ -229,7 +229,7 @@ def finalize_signed_de_with_qr(
     return etree.tostring(root, encoding="UTF-8", xml_declaration=True)
 
 
-def build_signed_ares_de_xml(
+def build_signed_de_xml(
     *,
     cert_data: bytes,
     password: str,
@@ -278,12 +278,12 @@ def _load_cert() -> tuple[bytes, str]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Build/send ARES factura electronica to SIFEN TEST."
+        description="Build/send a fictitious factura electronica to SIFEN TEST."
     )
     parser.add_argument("--numero-documento", default="0000001")
     parser.add_argument("--fecha-emision", default="2026-04-24T12:00:00")
-    parser.add_argument("--timbrado", default="80024135")
-    parser.add_argument("--fecha-inicio-timbrado", default="2025-07-07")
+    parser.add_argument("--timbrado", default="44444401")
+    parser.add_argument("--fecha-inicio-timbrado", default="2024-03-11")
     parser.add_argument(
         "--codigo-seguridad",
         default=None,
@@ -308,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = build_parser().parse_args()
     cert_data, password = _load_cert()
-    xml = build_signed_ares_de_xml(
+    xml = build_signed_de_xml(
         cert_data=cert_data,
         password=password,
         numero_documento=args.numero_documento,

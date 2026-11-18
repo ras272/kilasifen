@@ -26,9 +26,9 @@ def _emitter(*, ambiente: str = "test") -> Emitter:
     return Emitter(
         id="emitter-1",
         external_id="erp-test",
-        ruc="80024135",
-        dv="5",
-        legal_name="ARES PARAGUAY SRL",
+        ruc="44444401",
+        dv="7",
+        legal_name="EMISOR FICTICIO SA",
         tax_environment=ambiente,
         status="active",
         csc="ABCD0000000000000000000000000000",

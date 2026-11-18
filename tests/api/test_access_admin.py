@@ -70,8 +70,8 @@ def test_admin_can_issue_use_and_revoke_consumer_credential(
                 json={
                     "owner_consumer_id": consumer_id,
                     "external_id": "teko-staging",
-                    "ruc": "80024135",
-                    "dv": "5",
+                    "ruc": "44444401",
+                    "dv": "7",
                     "legal_name": "TEKO STAGING SA",
                     "tax_environment": "test",
                 },

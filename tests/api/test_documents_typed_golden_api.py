@@ -84,7 +84,7 @@ def test_typed_documents_api_scenarios_match_golden_and_isolation(
     cert_data: bytes,
 ) -> None:
     emitter_a = _create_emitter(
-        client, external_id=f"erp-{scenario.name}-a", ruc="80024135", dv="5"
+        client, external_id=f"erp-{scenario.name}-a", ruc="44444401", dv="7"
     )
     emitter_b = _create_emitter(
         client, external_id=f"erp-{scenario.name}-b", ruc="80111111", dv="0"
@@ -180,7 +180,7 @@ def _create_emitter(client: TestClient, *, external_id: str, ruc: str, dv: str) 
             "external_id": external_id,
             "ruc": ruc,
             "dv": dv,
-            "legal_name": "ARES PARAGUAY SRL",
+            "legal_name": "EMISOR FICTICIO SA",
             "tax_environment": "test",
             "csc": _TEST_CSC,
             "csc_id": _TEST_CSC_ID,
@@ -257,7 +257,7 @@ def _build_stamping(emitter_id: str) -> Stamping:
     return Stamping(
         id="stamping-test",
         emitter_id=emitter_id,
-        number="80024135",
+        number="44444401",
         start_date=date(2024, 3, 11),
         end_date=None,
         is_active=True,

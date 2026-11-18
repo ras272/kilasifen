@@ -42,8 +42,8 @@ def inactive_emitter_client(
                 headers={"X-API-Key": _API_KEY},
                 json={
                     "external_id": "inactive-control",
-                    "ruc": "80024135",
-                    "dv": "5",
+                    "ruc": "44444401",
+                    "dv": "7",
                     "legal_name": "INACTIVE CONTROL SA",
                     "tax_environment": "test",
                 },
@@ -109,7 +109,7 @@ def test_inactive_emitter_allows_reads_and_non_secret_metadata_update(
             "/v1/emitters/{emitter_id}/documents/missing/cancel",
             {"json": {"motivo": "Operacion bloqueada por baja del emisor"}},
         ),
-        ("get", "/v1/emitters/{emitter_id}/queries/ruc/80024135", {}),
+        ("get", "/v1/emitters/{emitter_id}/queries/ruc/44444401", {}),
         (
             "post",
             "/v1/emitters/{emitter_id}/certificates",

@@ -117,7 +117,7 @@ def test_build_enviar_evento_request_xml_keeps_unprefixed_signature() -> None:
       <dVerFor>150</dVerFor>
       <gGroupTiEvt>
         <rGeVeCan>
-          <Id>01800241355001001000000012026042711234567893</Id>
+          <Id>01444444017001001000000012026042711234567895</Id>
           <mOtEve>Prueba cancelacion</mOtEve>
         </rGeVeCan>
       </gGroupTiEvt>
@@ -149,7 +149,7 @@ def test_event_xml_survives_envelope_wrap() -> None:
         '<gGroupGesEve xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
         '<rGesEve><rEve Id="1234567890"><dFecFirma>2026-04-27T00:00:00</dFecFirma>'
         "<dVerFor>150</dVerFor><gGroupTiEvt><rGeVeCan>"
-        "<Id>01800241355001001000000012026042711234567893</Id>"
+        "<Id>01444444017001001000000012026042711234567895</Id>"
         "<mOtEve>Prueba cancelacion</mOtEve>"
         "</rGeVeCan></gGroupTiEvt></rEve>"
         '<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo/></Signature>'
@@ -164,7 +164,7 @@ def test_event_xml_survives_envelope_wrap() -> None:
         'siRecepEvento_v150.xsd">'
         '<rGesEve><rEve Id="1234567890"><dFecFirma>2026-04-27T00:00:00</dFecFirma>'
         "<dVerFor>150</dVerFor><gGroupTiEvt><rGeVeCan>"
-        "<Id>01800241355001001000000012026042711234567893</Id>"
+        "<Id>01444444017001001000000012026042711234567895</Id>"
         "<mOtEve>Prueba cancelacion</mOtEve>"
         "</rGeVeCan></gGroupTiEvt></rEve>"
         '<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo/></Signature>'

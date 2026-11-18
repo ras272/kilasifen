@@ -45,7 +45,7 @@ from kilasifen.infrastructure.sifen.responses import (
 )
 from kilasifen.testing.database import managed_test_database_url
 
-_CDC = "01800241355001001000000012026042711234567893"
+_CDC = "01444444017001001000000012026042711234567895"
 
 
 @pytest.fixture
@@ -380,8 +380,8 @@ def _seed(database_url: str, store: EncryptedCertificateStore, *, status: str):
             Emitter(
                 id="emitter-1",
                 external_id="erp-1",
-                ruc="80024135",
-                dv="5",
+                ruc="44444401",
+                dv="7",
                 legal_name="EMISOR FICTICIO SA",
                 tax_environment="test",
                 status="active",
@@ -401,7 +401,7 @@ def _seed(database_url: str, store: EncryptedCertificateStore, *, status: str):
                 fingerprint="fingerprint",
                 serial_number=None,
                 subject_summary=None,
-                detected_ruc="80024135",
+                detected_ruc="44444401",
                 valid_from=None,
                 valid_until=None,
                 is_active=True,

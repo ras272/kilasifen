@@ -61,10 +61,10 @@ def emitter_id(client: TestClient) -> str:
         "/v1/emitters",
         headers={"X-API-Key": API_KEY},
         json={
-            "external_id": "erp-ares",
-            "ruc": "80024135",
-            "dv": "5",
-            "legal_name": "ARES PARAGUAY SRL",
+            "external_id": "erp-emisor",
+            "ruc": "44444401",
+            "dv": "7",
+            "legal_name": "EMISOR FICTICIO SA",
             "tax_environment": "test",
             "csc": None,
             "csc_id": None,
@@ -81,7 +81,7 @@ def second_emitter_id(client: TestClient) -> str:
         "/v1/emitters",
         headers={"X-API-Key": API_KEY},
         json={
-            "external_id": "erp-ares-2",
+            "external_id": "erp-emisor-2",
             "ruc": "80111111",
             "dv": "0",
             "legal_name": "OTRO EMISOR SA",

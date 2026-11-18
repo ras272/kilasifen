@@ -12,7 +12,7 @@ from kilasifen.infrastructure.sifen.de_facts import (
 from kilasifen.infrastructure.sifen.responses import read_document_container
 
 _NS = "http://ekuatia.set.gov.py/sifen/xsd"
-_CDC = "01800241355001001000000012026042711234567893"
+_CDC = "01444444017001001000000012026042711234567895"
 _RDE = (
     f'<rDE xmlns="{_NS}"><dVerFor>150</dVerFor><DE Id="{_CDC}">'
     "<dFecFirma>2026-10-01T09:00:00</dFecFirma>"

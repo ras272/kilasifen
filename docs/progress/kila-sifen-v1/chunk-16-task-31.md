@@ -26,10 +26,10 @@
 - `python -m ruff check --select I,F kilasifen/infrastructure/sifen/typed_xml_builder.py kilasifen/infrastructure/sifen/engine.py kilasifen/infrastructure/jobs/workers.py tests/infrastructure/test_typed_xml_builder.py tests/infrastructure/test_sifen_engine.py tests/application/test_emission_flow.py`
   - result: `All checks passed!`
 - real SIFEN TEST smoke:
-  - emitter: `80024135-5`
+  - emitter: `44444401-7`
   - result code: `0260`
   - message: `Autorización del DE satisfactoria`
-  - approved CDC: `01800241355001001000000722026042611234567895`
+  - approved CDC: `01444444017001001000000722026042611234567898`
 - post-approval API checks:
   - `GET /v1/emitters/{emitter_id}/documents/{document_id}/xml` -> `200`
   - `GET /v1/emitters/{emitter_id}/documents/{document_id}/kude/data` -> `200`

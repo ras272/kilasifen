@@ -83,7 +83,7 @@ def test_sifen_client_delegates_all_operations():
         assert client.consultar_de("1" * 44) == "cons-de"
         assert client.consultar_lote(123) == "cons-lote"
         assert client.consultar_lote(cdc="7" * 44) == "cons-lote"
-        assert client.consultar_ruc("80069563") == "cons-ruc"
+        assert client.consultar_ruc("80025298") == "cons-ruc"
         assert client.consultar_dte("payload") == "cons-dte"
         assert client.consultar_dte_async("payload-async") == "cons-dte-async"
         assert (
@@ -103,7 +103,7 @@ def test_sifen_client_delegates_all_operations():
         call(123, cdc=None),
         call(None, cdc="7" * 44),
     ]
-    cons.consultar_ruc.assert_called_once_with("80069563")
+    cons.consultar_ruc.assert_called_once_with("80025298")
     cons.consultar_dte.assert_called_once_with("payload")
     cons.consultar_dte_async.assert_called_once_with("payload-async")
     poll_async.assert_called_once()

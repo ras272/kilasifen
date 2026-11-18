@@ -131,7 +131,7 @@
 ### Existing assets to preserve and reuse
 
 - `kilasifen/engine/` as the fiscal engine and protocol adapter base
-- `docs/examples/send_ares_factura_test.py` as real SIFEN TEST evidence
+- `docs/examples/send_factura_test.py` as real SIFEN TEST evidence
 - current `tests/test_*` coverage around XML generation, signing, and transport
 
 ---
@@ -342,7 +342,7 @@
 - [ ] Step 4: Mark transport failures, fiscal validation failures, and SIFEN rejections as different error categories.
 - [ ] Step 5: Keep any `kilasifen.engine` changes narrowly focused on reusable engine concerns that benefit both the SDK and the platform.
 - [ ] Step 6: Run `pytest tests/application/test_emission_flow.py -v`.
-- [ ] Step 7: Re-run the high-value engine regressions: `pytest tests/test_assinatura.py tests/test_ares_de_test_xml.py tests/test_sdk_client.py -v`.
+- [ ] Step 7: Re-run the high-value engine regressions: `pytest tests/test_assinatura.py tests/test_send_factura_test_xml.py tests/test_sdk_client.py -v`.
 - [ ] Step 8: Commit with message `feat: process emission jobs through kilasifen.engine`.
 
 ---
@@ -482,7 +482,7 @@ Do not collapse certificate storage, document persistence, and job state into on
 - `pytest tests/infrastructure/test_rq_queue.py tests/application/test_emission_flow.py -v`
 - `pytest tests/api/test_queries_api.py tests/api/test_events_api.py -v`
 - `pytest tests/api/test_webhooks_api.py tests/application/test_webhook_delivery.py -v`
-- `pytest tests/test_assinatura.py tests/test_ares_de_test_xml.py tests/test_sdk_client.py -v`
+- `pytest tests/test_assinatura.py tests/test_send_factura_test_xml.py tests/test_sdk_client.py -v`
 - `pytest tests -v --tb=short`
 - `ruff check kilasifen/ kilasifen/engine/ tests/`
 

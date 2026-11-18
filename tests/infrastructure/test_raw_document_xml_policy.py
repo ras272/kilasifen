@@ -48,7 +48,7 @@ def test_platform_signed_shape_is_accepted_as_generated_xml() -> None:
         ("<rDE><DE Id='A1'/></rDE>", "documents.raw.generated_xml_root_not_rde"),
         (
             f"<rEnviConsRUC xmlns='{_SIFEN_NS}'><dId>1</dId>"
-            "<dRUCCons>80024135</dRUCCons></rEnviConsRUC>",
+            "<dRUCCons>44444401</dRUCCons></rEnviConsRUC>",
             "documents.raw.generated_xml_root_not_rde",
         ),
         (

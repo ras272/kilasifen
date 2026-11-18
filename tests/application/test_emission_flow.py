@@ -880,7 +880,7 @@ def test_the_timbrado_is_chosen_with_the_emission_date_not_the_server_date(
             document = SqlAlchemyDocumentRepository(session).get("document-1")
         assert payload["document_status"] == "approved"
         assert [stamping.id for stamping in engine_double.stampings] == ["stamp-1"]
-        assert document is not None and document.timbrado == "80024135"
+        assert document is not None and document.timbrado == "44444401"
 
 
 def test_an_emission_date_before_the_timbrado_is_refused_locally(tmp_path) -> None:
@@ -1077,10 +1077,10 @@ def _seed_emission_context(database_url: str, store: EncryptedCertificateStore) 
 
     emitter = Emitter(
         id="emitter-1",
-        external_id="erp-ares",
-        ruc="80024135",
-        dv="5",
-        legal_name="ARES PARAGUAY SRL",
+        external_id="erp-emisor",
+        ruc="44444401",
+        dv="7",
+        legal_name="EMISOR FICTICIO SA",
         tax_environment="test",
         status="active",
         csc="ABCD0000000000000000000000000000",
@@ -1097,7 +1097,7 @@ def _seed_emission_context(database_url: str, store: EncryptedCertificateStore) 
         fingerprint="fingerprint",
         serial_number=None,
         subject_summary=None,
-        detected_ruc="80024135",
+        detected_ruc="44444401",
         valid_from=None,
         valid_until=None,
         is_active=True,
@@ -1108,7 +1108,7 @@ def _seed_emission_context(database_url: str, store: EncryptedCertificateStore) 
     stamping = Stamping(
         id="stamp-1",
         emitter_id="emitter-1",
-        number="80024135",
+        number="44444401",
         start_date=date(2024, 3, 11),
         end_date=None,
         is_active=True,

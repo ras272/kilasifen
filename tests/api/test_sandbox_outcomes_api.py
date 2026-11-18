@@ -46,8 +46,8 @@ def emitter_id(client: TestClient) -> str:
         headers={"X-API-Key": API_KEY},
         json={
             "external_id": "sandbox-emitter",
-            "ruc": "80024135",
-            "dv": "5",
+            "ruc": "44444401",
+            "dv": "7",
             "legal_name": "KILASIFEN SANDBOX",
             "tax_environment": "test",
             "fiscal_profile": fictional_fiscal_profile_payload(),
@@ -71,8 +71,8 @@ def test_factura_accepts_typed_test_outcome_header(
             "external_id": "sandbox-factura-1",
             "factura": {
                 "cliente": {
-                    "ruc": "80069563-1",
-                    "razon_social": "TIPS S.A",
+                    "ruc": "80025298-5",
+                    "razon_social": "CLIENTE FICTICIO SA",
                     "tipo_contribuyente": 2,
                 },
                 "items": [
@@ -107,8 +107,8 @@ def test_test_outcome_header_rejects_unknown_values(
         json={
             "factura": {
                 "cliente": {
-                    "ruc": "80069563-1",
-                    "razon_social": "TIPS S.A",
+                    "ruc": "80025298-5",
+                    "razon_social": "CLIENTE FICTICIO SA",
                     "tipo_contribuyente": 2,
                 },
                 "items": [
@@ -173,8 +173,8 @@ def test_api_rejects_sandbox_header_outside_test_before_creating_document(
                 headers={"X-API-Key": API_KEY},
                 json={
                     "external_id": "restricted-emitter",
-                    "ruc": "80024135",
-                    "dv": "5",
+                    "ruc": "44444401",
+                    "dv": "7",
                     "legal_name": "KILASIFEN RESTRICTED",
                     "tax_environment": "test",
                 },
@@ -191,8 +191,8 @@ def test_api_rejects_sandbox_header_outside_test_before_creating_document(
                 json={
                     "factura": {
                         "cliente": {
-                            "ruc": "80069563-1",
-                            "razon_social": "TIPS S.A",
+                            "ruc": "80025298-5",
+                            "razon_social": "CLIENTE FICTICIO SA",
                             "tipo_contribuyente": 2,
                         },
                         "items": [

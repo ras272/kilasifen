@@ -42,7 +42,7 @@ def postgres_database_url(tmp_path: Path) -> Iterator[str]:
 
 def test_reserve_next_number_is_sequential(postgres_database_url: str) -> None:
     session_factory = _build_session_factory(postgres_database_url)
-    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="80024135", dv="5")
+    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="44444401", dv="7")
 
     first = _reserve_number(
         session_factory,
@@ -71,7 +71,7 @@ def test_reserve_next_number_is_sequential(postgres_database_url: str) -> None:
 
 def test_reserve_next_number_is_isolated_between_sequences(postgres_database_url: str) -> None:
     session_factory = _build_session_factory(postgres_database_url)
-    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="80024135", dv="5")
+    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="44444401", dv="7")
     _seed_emitter(session_factory, emitter_id="emitter-b", external_id="erp-b", ruc="80111111", dv="0")
 
     with ThreadPoolExecutor(max_workers=20) as executor:
@@ -141,7 +141,7 @@ def test_reserve_next_number_is_isolated_between_sequences(postgres_database_url
 
 def test_reserve_next_number_concurrency_is_deterministic(postgres_database_url: str) -> None:
     session_factory = _build_session_factory(postgres_database_url)
-    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="80024135", dv="5")
+    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="44444401", dv="7")
 
     for run_index in range(5):
         point = f"{run_index + 10:03d}"
@@ -163,7 +163,7 @@ def test_reserve_next_number_concurrency_is_deterministic(postgres_database_url:
 
 def test_reserve_next_number_skips_approved_inutilized_ranges(postgres_database_url: str) -> None:
     session_factory = _build_session_factory(postgres_database_url)
-    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="80024135", dv="5")
+    _seed_emitter(session_factory, emitter_id="emitter-a", external_id="erp-a", ruc="44444401", dv="7")
 
     for run_index in range(5):
         point = f"{90 + run_index:03d}"
@@ -280,7 +280,7 @@ def _seed_approved_inutilization_range(
         point=point,
         numero_desde=numero_desde,
         numero_hasta=numero_hasta,
-        timbrado="80024135",
+        timbrado="44444401",
         event_id=event.id,
         sifen_protocol="90001234",
         created_at=timestamp,

@@ -84,8 +84,8 @@ def test_request_validation_returns_field_details_without_echoing_input(
         "/v1/emitters",
         headers={"X-API-Key": API_KEY},
         json={
-            "ruc": "80024135",
-            "dv": "5",
+            "ruc": "44444401",
+            "dv": "7",
             "tax_environment": "staging",
             "csc": secret_csc,
         },

@@ -134,10 +134,10 @@ def _build_emitter() -> Emitter:
     timestamp = _now()
     return Emitter(
         id="emitter-1",
-        external_id="erp-ares",
-        ruc="80024135",
-        dv="5",
-        legal_name="ARES PARAGUAY SRL",
+        external_id="erp-emisor",
+        ruc="44444401",
+        dv="7",
+        legal_name="EMISOR FICTICIO SA",
         tax_environment="test",
         status="active",
         csc="ABCD0000000000000000000000000000",
@@ -153,7 +153,7 @@ def _build_stamping() -> Stamping:
     return Stamping(
         id="stamp-1",
         emitter_id="emitter-1",
-        number="80024135",
+        number="44444401",
         start_date=date(2024, 3, 11),
         end_date=None,
         is_active=True,

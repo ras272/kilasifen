@@ -44,10 +44,10 @@ def emitter_id(client: TestClient) -> str:
         "/v1/emitters",
         headers={"X-API-Key": API_KEY},
         json={
-            "external_id": "erp-ares",
-            "ruc": "80024135",
-            "dv": "5",
-            "legal_name": "ARES PARAGUAY SRL",
+            "external_id": "erp-emisor",
+            "ruc": "44444401",
+            "dv": "7",
+            "legal_name": "EMISOR FICTICIO SA",
             "tax_environment": "test",
             "csc": None,
             "csc_id": None,
@@ -81,7 +81,7 @@ def test_create_activate_and_list_stampings(client: TestClient, emitter_id: str)
         f"/v1/emitters/{emitter_id}/stampings",
         headers={"X-API-Key": API_KEY},
         json={
-            "number": "80024135",
+            "number": "44444401",
             "start_date": "2024-03-11",
             "end_date": None,
         },
@@ -89,7 +89,7 @@ def test_create_activate_and_list_stampings(client: TestClient, emitter_id: str)
 
     assert create_response.status_code == 201
     created = create_response.json()["data"]["stamping"]
-    assert created["number"] == "80024135"
+    assert created["number"] == "44444401"
     assert created["is_active"] is False
 
     stamping_id = created["id"]
@@ -148,7 +148,7 @@ def test_activate_stamping_requires_valid_api_key(
         f"/v1/emitters/{emitter_id}/stampings",
         headers={"X-API-Key": API_KEY},
         json={
-            "number": "80024135",
+            "number": "44444401",
             "start_date": "2024-03-11",
             "end_date": None,
         },
@@ -172,7 +172,7 @@ def test_create_stamping_rejects_invalid_date_window(
         f"/v1/emitters/{emitter_id}/stampings",
         headers={"X-API-Key": API_KEY},
         json={
-            "number": "80024135",
+            "number": "44444401",
             "start_date": "2024-03-11",
             "end_date": "2024-03-10",
         },

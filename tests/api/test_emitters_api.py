@@ -42,10 +42,10 @@ def test_create_get_update_and_deactivate_emitter(client: TestClient) -> None:
         "/v1/emitters",
         headers={"X-API-Key": API_KEY},
         json={
-            "external_id": "erp-ares",
-            "ruc": "80024135",
-            "dv": "5",
-            "legal_name": "ARES PARAGUAY SRL",
+            "external_id": "erp-emisor",
+            "ruc": "44444401",
+            "dv": "7",
+            "legal_name": "EMISOR FICTICIO SA",
             "tax_environment": "test",
             "csc": "ABCD0000000000000000000000000000",
             "csc_id": "0001",
@@ -54,7 +54,7 @@ def test_create_get_update_and_deactivate_emitter(client: TestClient) -> None:
 
     assert create_response.status_code == 201
     created_emitter = create_response.json()["data"]["emitter"]
-    assert created_emitter["external_id"] == "erp-ares"
+    assert created_emitter["external_id"] == "erp-emisor"
     assert created_emitter["status"] == "active"
 
     emitter_id = created_emitter["id"]
@@ -66,21 +66,21 @@ def test_create_get_update_and_deactivate_emitter(client: TestClient) -> None:
 
     assert get_response.status_code == 200
     fetched_emitter = get_response.json()["data"]["emitter"]
-    assert fetched_emitter["ruc"] == "80024135"
-    assert fetched_emitter["dv"] == "5"
+    assert fetched_emitter["ruc"] == "44444401"
+    assert fetched_emitter["dv"] == "7"
 
     update_response = client.patch(
         f"/v1/emitters/{emitter_id}",
         headers={"X-API-Key": API_KEY},
         json={
-            "legal_name": "ARES PARAGUAY SRL ACTUALIZADA",
+            "legal_name": "EMISOR FICTICIO SA ACTUALIZADA",
             "csc_id": "0002",
         },
     )
 
     assert update_response.status_code == 200
     updated_emitter = update_response.json()["data"]["emitter"]
-    assert updated_emitter["legal_name"] == "ARES PARAGUAY SRL ACTUALIZADA"
+    assert updated_emitter["legal_name"] == "EMISOR FICTICIO SA ACTUALIZADA"
     assert updated_emitter["csc_id"] == "0002"
 
     deactivate_response = client.post(
@@ -95,10 +95,10 @@ def test_create_get_update_and_deactivate_emitter(client: TestClient) -> None:
 
 def test_create_emitter_rejects_duplicate_external_id(client: TestClient) -> None:
     payload = {
-        "external_id": "erp-ares",
-        "ruc": "80024135",
-        "dv": "5",
-        "legal_name": "ARES PARAGUAY SRL",
+        "external_id": "erp-emisor",
+        "ruc": "44444401",
+        "dv": "7",
+        "legal_name": "EMISOR FICTICIO SA",
         "tax_environment": "test",
         "csc": None,
         "csc_id": None,

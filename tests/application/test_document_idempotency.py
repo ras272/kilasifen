@@ -35,10 +35,10 @@ def test_create_document_is_idempotent_per_emitter_and_key(tmp_path) -> None:
 
         emitter = Emitter(
             id="emitter-1",
-            external_id="erp-ares",
-            ruc="80024135",
-            dv="5",
-            legal_name="ARES PARAGUAY SRL",
+            external_id="erp-emisor",
+            ruc="44444401",
+            dv="7",
+            legal_name="EMISOR FICTICIO SA",
             tax_environment="test",
             status="active",
             csc=None,
@@ -247,10 +247,10 @@ def test_create_document_enqueues_job_when_queue_is_configured(tmp_path) -> None
 
         emitter = Emitter(
             id="emitter-1",
-            external_id="erp-ares",
-            ruc="80024135",
-            dv="5",
-            legal_name="ARES PARAGUAY SRL",
+            external_id="erp-emisor",
+            ruc="44444401",
+            dv="7",
+            legal_name="EMISOR FICTICIO SA",
             tax_environment="test",
             status="active",
             csc=None,
@@ -309,10 +309,10 @@ class _FixedNumberingService:
 def _emitter() -> Emitter:
     return Emitter(
         id="emitter-1",
-        external_id="erp-ares",
-        ruc="80024135",
-        dv="5",
-        legal_name="ARES PARAGUAY SRL",
+        external_id="erp-emisor",
+        ruc="44444401",
+        dv="7",
+        legal_name="EMISOR FICTICIO SA",
         tax_environment="test",
         status="active",
         csc=None,

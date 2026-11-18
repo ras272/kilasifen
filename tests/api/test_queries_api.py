@@ -89,18 +89,18 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClie
 
 def test_query_ruc_returns_normalized_business_payload(client: TestClient) -> None:
     response = client.get(
-        "/v1/emitters/emitter-1/queries/ruc/80024135-5",
+        "/v1/emitters/emitter-1/queries/ruc/44444401-7",
         headers={"X-API-Key": API_KEY},
     )
 
     assert response.status_code == 200
     payload = response.json()["data"]["ruc_query"]
-    assert payload["queried_ruc"] == "80024135"
+    assert payload["queried_ruc"] == "44444401"
     assert payload["status"] == "found"
     assert payload["result_code"] == "0300"
     assert payload["result_message"] == "Consulta exitosa"
-    assert payload["taxpayer"]["ruc"] == "80024135"
-    assert payload["taxpayer"]["legal_name"] == "ARES PARAGUAY SRL"
+    assert payload["taxpayer"]["ruc"] == "44444401"
+    assert payload["taxpayer"]["legal_name"] == "EMISOR FICTICIO SA"
     assert payload["taxpayer"]["state_code"] == "ACT"
     assert payload["taxpayer"]["state"] == "Activo"
     assert payload["taxpayer"]["electronic_taxpayer"] is True
@@ -248,14 +248,14 @@ def test_query_document_reconciles_transport_uncertainty_without_resubmission(
 class FakeQueryGateway:
     def query_ruc(self, **kwargs) -> RucQueryOutcome:
         return RucQueryOutcome(
-            queried_ruc="80024135",
+            queried_ruc="44444401",
             request_xml="<query-ruc-request/>",
             response_raw="<query-ruc-response/>",
             result_code="0300",
             result_message="Consulta exitosa",
             status="found",
-            taxpayer_ruc="80024135",
-            taxpayer_legal_name="ARES PARAGUAY SRL",
+            taxpayer_ruc="44444401",
+            taxpayer_legal_name="EMISOR FICTICIO SA",
             taxpayer_state_code="ACT",
             taxpayer_state="Activo",
             electronic_taxpayer=True,
@@ -281,10 +281,10 @@ def _seed_query_context(
 ) -> None:
     emitter = Emitter(
         id="emitter-1",
-        external_id="erp-ares",
-        ruc="80024135",
-        dv="5",
-        legal_name="ARES PARAGUAY SRL",
+        external_id="erp-emisor",
+        ruc="44444401",
+        dv="7",
+        legal_name="EMISOR FICTICIO SA",
         tax_environment="test",
         status="active",
         csc="ABCD0000000000000000000000000000",
@@ -301,7 +301,7 @@ def _seed_query_context(
         fingerprint="fingerprint",
         serial_number=None,
         subject_summary=None,
-        detected_ruc="80024135",
+        detected_ruc="44444401",
         valid_from=None,
         valid_until=None,
         is_active=True,

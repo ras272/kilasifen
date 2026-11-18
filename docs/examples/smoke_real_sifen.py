@@ -1,7 +1,7 @@
 """Smoke test real contra SIFEN TEST con certificado PKCS12.
 
 Uso recomendado:
-    python docs/examples/smoke_real_sifen.py --ruc 80024135-5
+    python docs/examples/smoke_real_sifen.py --ruc 44444401-7
 
 El envio de DE esta desactivado por defecto para evitar consumir numeracion
 accidentalmente. Usar --send-de solo con XML preparado para TEST.
@@ -111,15 +111,15 @@ def run_smoke(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Smoke real contra SIFEN TEST.")
-    parser.add_argument("--ruc", default="80024135-5")
+    parser.add_argument("--ruc", default="44444401-7")
     parser.add_argument(
         "--xml",
         default="kilasifen/engine/de/samples/v150/factura_electronica.xml",
     )
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--send-de", action="store_true")
-    parser.add_argument("--emisor-ruc", default="80024135")
-    parser.add_argument("--emisor-dv", default="5")
+    parser.add_argument("--emisor-ruc", default="44444401")
+    parser.add_argument("--emisor-dv", default="7")
     parser.add_argument("--establecimiento", default="001")
     parser.add_argument("--punto-expedicion", default="001")
     parser.add_argument("--numero-documento", default="1")
@@ -133,7 +133,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--id-csc", default="0001")
     parser.add_argument("--csc", default="ABCD0000000000000000000000000000")
-    parser.add_argument("--receptor-ruc", default="80069563")
+    parser.add_argument("--receptor-ruc", default="80025298")
     parser.add_argument("--total-operacion", default="100000")
     parser.add_argument("--total-iva", default="9091")
     parser.add_argument("--items", default="1")

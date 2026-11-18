@@ -15,7 +15,7 @@ EXAMPLES_DIR = Path(__file__).resolve().parents[1] / "docs" / "examples"
         "send_factura_sync.py",
         "send_lote.py",
         "smoke_real_sifen.py",
-        "send_ares_factura_test.py",
+        "send_factura_test.py",
     ],
 )
 def test_example_script_importable(filename: str):

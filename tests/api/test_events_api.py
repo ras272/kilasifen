@@ -487,7 +487,7 @@ def test_inutilization_success_publishes_webhook(
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "001",
@@ -508,7 +508,7 @@ def test_inutilization_rejects_used_range(client: TestClient) -> None:
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "001",
@@ -528,7 +528,7 @@ def test_inutilization_rejects_inverted_range(client: TestClient) -> None:
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "001",
@@ -546,7 +546,7 @@ def test_inutilization_rejects_range_larger_than_1000(client: TestClient) -> Non
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "001",
@@ -564,7 +564,7 @@ def test_inutilization_rejects_overlapping_approved_range(client: TestClient) ->
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "002",
@@ -579,7 +579,7 @@ def test_inutilization_rejects_overlapping_approved_range(client: TestClient) ->
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "002",
@@ -597,7 +597,7 @@ def test_inutilization_isolation_between_emitters(client: TestClient) -> None:
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "004",
@@ -633,7 +633,7 @@ def test_an_old_sequence_no_longer_blocks_an_inutilization(
         "/v1/emitters/emitter-1/inutilizations",
         headers={"X-API-Key": API_KEY},
         json={
-            "timbrado": "80024135",
+            "timbrado": "44444401",
             "document_type": "factura",
             "establishment": "001",
             "point": "003",
@@ -648,7 +648,7 @@ def test_an_old_sequence_no_longer_blocks_an_inutilization(
 
 def _inutilize(client: TestClient, **overrides) -> object:
     body = {
-        "timbrado": "80024135",
+        "timbrado": "44444401",
         "document_type": "factura",
         "establishment": "002",
         "point": "001",
@@ -735,17 +735,17 @@ def test_dte_and_documents_that_may_be_at_sifen_block_the_range(
 
 def test_documents_of_another_timbrado_do_not_collide(client: TestClient) -> None:
     response = _inutilize(
-        client, timbrado="80024136", numero_desde=10, numero_hasta=10
+        client, timbrado="44444402", numero_desde=10, numero_hasta=10
     )
 
     assert response.status_code == 201
 
 
 def _save_legacy_document(document_id: str, numero: int, status: str) -> None:
-    """A document signed under timbrado 80024135 before ``timbrado`` existed."""
+    """A document signed under timbrado 44444401 before ``timbrado`` existed."""
 
     signed = (
-        "<rDE><DE><gTimb><dNumTim>80024135</dNumTim></gTimb></DE>"
+        "<rDE><DE><gTimb><dNumTim>44444401</dNumTim></gTimb></DE>"
         "<Signature/></rDE>"
     )
     with session_scope(_session_factory()) as session:
@@ -783,7 +783,7 @@ def test_a_legacy_document_counts_only_for_its_own_timbrado(
     _save_legacy_document("doc-legacy-rejected", 21, "rejected")
 
     response = _inutilize(
-        client, timbrado="80024136", numero_desde=20, numero_hasta=21
+        client, timbrado="44444402", numero_desde=20, numero_hasta=21
     )
 
     assert response.status_code == 201
@@ -1094,10 +1094,10 @@ def _seed_event_context(
         emitter_repo.save(
             Emitter(
                 id="emitter-1",
-                external_id="erp-ares",
-                ruc="80024135",
-                dv="5",
-                legal_name="ARES PARAGUAY SRL",
+                external_id="erp-emisor",
+                ruc="44444401",
+                dv="7",
+                legal_name="EMISOR FICTICIO SA",
                 tax_environment="test",
                 status="active",
                 csc="ABCD0000000000000000000000000000",
@@ -1132,7 +1132,7 @@ def _seed_event_context(
                 fingerprint="fingerprint",
                 serial_number=None,
                 subject_summary=None,
-                detected_ruc="80024135",
+                detected_ruc="44444401",
                 valid_from=None,
                 valid_until=None,
                 is_active=True,
@@ -1393,8 +1393,8 @@ def _seed_event_context(
         )
 
         for stamping_id, emitter_id, number in (
-            ("stamp-1", "emitter-1", "80024135"),
-            ("stamp-1b", "emitter-1", "80024136"),
+            ("stamp-1", "emitter-1", "44444401"),
+            ("stamp-1b", "emitter-1", "44444402"),
             ("stamp-2", "emitter-2", "90000001"),
         ):
             SqlAlchemyStampingRepository(session).save(
@@ -1430,7 +1430,7 @@ def _session_factory():
 
 
 def _seed_numbered_documents(doc_repo, job_repo) -> None:
-    """Numbers 1-5 and 10-13 of 002-001 (timbrado 80024135), for F72."""
+    """Numbers 1-5 and 10-13 of 002-001 (timbrado 44444401), for F72."""
 
     consumed = datetime(2026, 1, 20, 15, 0, tzinfo=timezone.utc)
     cdc_prefix = "0180012345000200100000"
@@ -1461,7 +1461,7 @@ def _seed_numbered_documents(doc_repo, job_repo) -> None:
                     point="001",
                     document_number=number,
                     updated_at=consumed + timedelta(days=number),
-                    timbrado="80024135",
+                    timbrado="44444401",
                 ),
                 created_at=consumed + timedelta(days=number),
             )

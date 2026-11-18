@@ -199,15 +199,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--emitter-ruc",
-        default=os.getenv("KILA_EMITTER_RUC", "80024135"),
+        default=os.getenv("KILA_EMITTER_RUC", "44444401"),
     )
     parser.add_argument(
         "--emitter-dv",
-        default=os.getenv("KILA_EMITTER_DV", "5"),
+        default=os.getenv("KILA_EMITTER_DV", "7"),
     )
     parser.add_argument(
         "--emitter-legal-name",
-        default=os.getenv("KILA_EMITTER_LEGAL_NAME", "ARES PARAGUAY SRL"),
+        default=os.getenv("KILA_EMITTER_LEGAL_NAME", "EMISOR FICTICIO SA"),
     )
     parser.add_argument(
         "--emitter-tax-environment",
@@ -249,7 +249,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--document-xml-path",
         default=os.getenv("KILA_DOCUMENT_XML_PATH"),
-        help="If omitted, XML is generated from docs/examples/send_ares_factura_test.py",
+        help="If omitted, XML is generated from docs/examples/send_factura_test.py",
     )
     parser.add_argument(
         "--webhook-endpoint-id",
@@ -538,13 +538,13 @@ def build_document_payload(
 
 
 def build_default_unsigned_xml() -> str:
-    helper = load_ares_example_module()
+    helper = load_factura_example_module()
     numero_documento = str(int(time.time()) % 9999999).zfill(7)
     fecha_emision = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     unsigned = helper.build_unsigned_de_base(
         numero_documento=numero_documento,
         fecha_emision=fecha_emision,
-        timbrado="80024135",
+        timbrado="44444401",
         fecha_inicio_timbrado="2024-03-11",
         codigo_seguridad=helper.random_security_code(),
         establecimiento="001",
@@ -557,11 +557,11 @@ def build_default_unsigned_xml() -> str:
     return unsigned.decode("utf-8")
 
 
-def load_ares_example_module():
-    helper_path = Path(__file__).resolve().parent / "send_ares_factura_test.py"
-    spec = importlib.util.spec_from_file_location("send_ares_factura_test", helper_path)
+def load_factura_example_module():
+    helper_path = Path(__file__).resolve().parent / "send_factura_test.py"
+    spec = importlib.util.spec_from_file_location("send_factura_test", helper_path)
     if spec is None or spec.loader is None:
-        raise SmokeFailure("Could not load send_ares_factura_test.py helper module.")
+        raise SmokeFailure("Could not load send_factura_test.py helper module.")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

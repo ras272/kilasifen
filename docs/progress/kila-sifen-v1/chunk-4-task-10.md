@@ -52,8 +52,8 @@ This is an intentional bridge layer so the worker can already process real emiss
 
 ## Verification
 
-- `pytest tests/application/test_emission_flow.py tests/test_assinatura.py tests/test_ares_de_test_xml.py tests/test_sdk_client.py -v`
-- `pytest tests/api/test_health.py tests/api/test_api_keys.py tests/api/test_emitters_api.py tests/api/test_certificates_api.py tests/api/test_stampings_api.py tests/api/test_documents_api.py tests/api/test_jobs_api.py tests/application/test_certificate_activation.py tests/application/test_document_idempotency.py tests/application/test_emission_flow.py tests/infrastructure/test_db_foundation.py tests/infrastructure/test_certificate_store.py tests/infrastructure/test_rq_queue.py tests/test_assinatura.py tests/test_ares_de_test_xml.py tests/test_sdk_client.py -v`
+- `pytest tests/application/test_emission_flow.py tests/test_assinatura.py tests/test_send_factura_test_xml.py tests/test_sdk_client.py -v`
+- `pytest tests/api/test_health.py tests/api/test_api_keys.py tests/api/test_emitters_api.py tests/api/test_certificates_api.py tests/api/test_stampings_api.py tests/api/test_documents_api.py tests/api/test_jobs_api.py tests/application/test_certificate_activation.py tests/application/test_document_idempotency.py tests/application/test_emission_flow.py tests/infrastructure/test_db_foundation.py tests/infrastructure/test_certificate_store.py tests/infrastructure/test_rq_queue.py tests/test_assinatura.py tests/test_send_factura_test_xml.py tests/test_sdk_client.py -v`
 - result at close time: `50 passed`
 
 ## Notes

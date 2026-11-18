@@ -47,8 +47,8 @@ def client_and_emitter(
                 headers={"X-API-Key": _API_KEY},
                 json={
                     "external_id": "lock-timeout-control",
-                    "ruc": "80024135",
-                    "dv": "5",
+                    "ruc": "44444401",
+                    "dv": "7",
                     "legal_name": "EMISOR FICTICIO SA",
                     "tax_environment": "test",
                 },
