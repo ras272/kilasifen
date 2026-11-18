@@ -22,6 +22,10 @@ TAG_METADATA = {
     "emitters": ("Emisores", "Configuración y preparación de contribuyentes."),
     "certificates": ("Certificados", "Carga y activación segura de PKCS#12."),
     "stampings": ("Timbrados", "Vigencias y numeración fiscal."),
+    "numbering": (
+        "Numeración",
+        "Series de numeración y último número de un sistema anterior.",
+    ),
     "documents": (
         "Documentos",
         "Facturas, notas de crédito y de débito, XML y KuDE.",
@@ -47,6 +51,9 @@ SUMMARY_TRANSLATIONS = {
     "Create Stamping": "Crear timbrado",
     "List Stampings": "Listar timbrados",
     "Activate Stamping": "Activar timbrado",
+    "List Numbering Series": "Listar series de numeración",
+    "Get Numbering Series": "Obtener serie de numeración",
+    "Set Last Used Number": "Fijar el último número de otro sistema",
     "Create a raw document (platform administrators only)": (
         "Crear documento raw (sólo plataforma)"
     ),

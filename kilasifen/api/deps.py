@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 from kilasifen.application.access.service import AccessService
 from kilasifen.application.admin.service import AdminConsoleService
 from kilasifen.application.certificates.service import CertificateService
+from kilasifen.application.documents.numbering_series_service import (
+    NumberingSeriesService,
+)
 from kilasifen.application.documents.numbering_service import DocumentNumberingService
 from kilasifen.application.documents.service import DocumentService
 from kilasifen.application.emitters.health import EmitterHealthService
@@ -342,6 +345,17 @@ def get_stamping_service(
     return StampingService(
         stamping_repository=stamping_repository,
         emitter_repository=emitter_repository,
+    )
+
+
+def get_numbering_series_service(
+    session: Session = Depends(get_db_session),
+) -> NumberingSeriesService:
+    """Build the numbering-series service for one request."""
+
+    return NumberingSeriesService(
+        sequence_repository=SqlAlchemyDocumentNumberingSequenceRepository(session),
+        emitter_repository=_emitter_repository(session),
     )
 
 

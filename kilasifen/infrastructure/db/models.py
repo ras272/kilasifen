@@ -253,6 +253,29 @@ class DocumentNumberingSequenceModel(Base):
     )
 
 
+class DocumentNumberingAdjustmentModel(Base):
+    """Append-only audit of last numbers set by hand when migrating an emitter."""
+
+    __tablename__ = "document_numbering_adjustments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    emitter_id: Mapped[str] = mapped_column(ForeignKey("emitters.id"), nullable=False)
+    establishment: Mapped[str] = mapped_column(String(3), nullable=False)
+    point: Mapped[str] = mapped_column(String(3), nullable=False)
+    document_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    previous_last_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    new_last_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    consumer_id: Mapped[str | None] = mapped_column(String(36))
+    credential_id: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    __table_args__ = (
+        Index("ix_document_numbering_adjustments_emitter", "emitter_id", "created_at"),
+    )
+
+
 class JobModel(TimestampMixin, Base):
     __tablename__ = "jobs"
 

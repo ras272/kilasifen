@@ -322,6 +322,18 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Added
 
+- Migración desde otro sistema: `PUT
+  /v1/emitters/{emitter_id}/numbering/{document_type}/{establishment}/{point}`
+  con `last_number` declara el número más alto que usó el sistema anterior en
+  una serie (factura, nota de crédito o de débito) y el próximo documento
+  continúa desde ahí. Se puede corregir en cualquier sentido hasta que
+  KilaSifen numera un documento de la serie, en cualquier estado; después
+  responde `409 numbering.series_in_use`. Comparte los bloqueos de la emisión
+  (emisor y secuencia), así que una declaración y una factura simultáneas no
+  se mezclan, y cada cambio queda auditado en `document_numbering_adjustments`
+  (migración `20261118_17`). `GET .../numbering` y `GET .../numbering/{...}`
+  muestran el último número, el próximo (salteando lo inutilizado) y si la
+  serie ya está en uso. Guía en el portal: "Migrar desde otro sistema".
 - Evento de nominación de una factura emitida a un innominado (NT 14):
   `POST /v1/emitters/{emitter_id}/documents/{document_id}/nominate` con
   `motivo` y `receptor` (forma de `cliente`, sin innominado por la NT 27 ni

@@ -160,6 +160,8 @@ ERP para revisarlos.
 | `documents.kude_not_available` | `409` | El estado del documento no admite KuDE; el estado va en `details.internal_status`. |
 | `documents.xml_not_available` | `409` | Todavía no hay XML generado: esperar a que el job avance. |
 | `documents.cdc_required_for_query` | `409` | El documento todavía no tiene CDC para consultarlo o reconciliarlo. |
+| `numbering.series_in_use` | `409` | KilaSifen ya numeró un documento de esa serie: su último número no se puede fijar (`details.last_number`). Ver [Migrar desde otro sistema](/docs/migrar-desde-otro-sistema). |
+| `numbering.invalid_establishment`, `numbering.invalid_point` | `422` | `000` no es un establecimiento ni un punto de expedición. |
 | `request.body_too_large` | `413` | El body supera el límite; `details.max_bytes`. |
 | `certificates.upload_too_large` | `413` | El PKCS#12 supera su límite propio; `details.max_bytes`. |
 | `certificates.unsupported_media_type` | `415` | Enviar el archivo como `application/x-pkcs12`, `application/pkcs12` u `application/octet-stream`. |

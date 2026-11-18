@@ -4681,6 +4681,24 @@
         "title": "KudeEnvelope",
         "type": "object"
       },
+      "LastNumberRequest": {
+        "additionalProperties": false,
+        "description": "Número más alto que usó el sistema anterior en esta serie.",
+        "properties": {
+          "last_number": {
+            "description": "Número más alto que **usó** el sistema anterior en esta serie, aprobado o no (sin establecimiento ni punto: `1542`, no `001-001-0001542`); los que no quedaron aprobados se inutilizan. El próximo documento sale con el siguiente. `0` vuelve la serie a empezar en 1. Hasta 9999998: con 9999999 la serie ya no tiene un número siguiente.",
+            "maximum": 9999998.0,
+            "minimum": 0.0,
+            "title": "Last Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_number"
+        ],
+        "title": "LastNumberRequest",
+        "type": "object"
+      },
       "NominateDocumentRequest": {
         "additionalProperties": false,
         "description": "Nominación de una factura emitida a un receptor innominado (NT 14).",
@@ -5446,6 +5464,134 @@
           "nota_debito"
         ],
         "title": "NotaDebitoCreateRequest",
+        "type": "object"
+      },
+      "NumberingSeriesData": {
+        "description": "Una serie de numeración.",
+        "properties": {
+          "series": {
+            "$ref": "#/components/schemas/NumberingSeriesResponse"
+          }
+        },
+        "required": [
+          "series"
+        ],
+        "title": "NumberingSeriesData",
+        "type": "object"
+      },
+      "NumberingSeriesEnvelope": {
+        "description": "Respuesta con una serie de numeración.",
+        "properties": {
+          "correlation_id": {
+            "description": "Identificador de la solicitud; es el mismo valor del header `X-Correlation-ID`. Conservalo en los logs del ERP y en los tickets.",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/NumberingSeriesData"
+          }
+        },
+        "required": [
+          "data",
+          "correlation_id"
+        ],
+        "title": "NumberingSeriesEnvelope",
+        "type": "object"
+      },
+      "NumberingSeriesListData": {
+        "description": "Series de numeración del emisor.",
+        "properties": {
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/NumberingSeriesResponse"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "series"
+        ],
+        "title": "NumberingSeriesListData",
+        "type": "object"
+      },
+      "NumberingSeriesListEnvelope": {
+        "description": "Respuesta con las series de numeración del emisor.",
+        "properties": {
+          "correlation_id": {
+            "description": "Identificador de la solicitud; es el mismo valor del header `X-Correlation-ID`. Conservalo en los logs del ERP y en los tickets.",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/NumberingSeriesListData"
+          }
+        },
+        "required": [
+          "data",
+          "correlation_id"
+        ],
+        "title": "NumberingSeriesListEnvelope",
+        "type": "object"
+      },
+      "NumberingSeriesResponse": {
+        "description": "Estado de una serie de numeración (tipo, establecimiento y punto).",
+        "properties": {
+          "document_type": {
+            "enum": [
+              "factura",
+              "nota_credito",
+              "nota_debito"
+            ],
+            "title": "Document Type",
+            "type": "string"
+          },
+          "establishment": {
+            "title": "Establishment",
+            "type": "string"
+          },
+          "in_use": {
+            "description": "`true` cuando KilaSifen ya numeró un documento de la serie, en cualquier estado: desde entonces el último número no se puede fijar.",
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "last_number": {
+            "description": "Último número asignado o declarado; `0` si la serie no empezó.",
+            "title": "Last Number",
+            "type": "integer"
+          },
+          "next_number": {
+            "description": "Número que va a recibir el próximo documento de la serie (saltea los rangos inutilizados aprobados).",
+            "title": "Next Number",
+            "type": "integer"
+          },
+          "point": {
+            "title": "Point",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "document_type",
+          "establishment",
+          "point",
+          "last_number",
+          "next_number",
+          "in_use",
+          "updated_at"
+        ],
+        "title": "NumberingSeriesResponse",
         "type": "object"
       },
       "OperationConditionPayload": {
@@ -12667,6 +12813,682 @@
         ]
       }
     },
+    "/v1/emitters/{emitter_id}/numbering": {
+      "get": {
+        "description": "Series que el emisor ya usó o declaró, con su próximo número.\n\n**Scope:** `tenant:read` (también `platform:admin`).",
+        "operationId": "list_numbering_series_v1_emitters__emitter_id__numbering_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emitter_id",
+            "required": true,
+            "schema": {
+              "title": "Emitter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingSeriesListEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Falta la API key o no es válida.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La credencial no tiene el scope que exige la operación.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso no existe o la credencial no tiene acceso a ese emisor.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicto de idempotencia o una precondición no cumplida (certificado activo, CSC, emisor activo, estado del documento).",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El body supera el límite configurado; ver `details.max_bytes`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El request o la configuración del emisor no permiten procesarlo; no se aplicó ningún cambio. Ver `code` y `details`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Límite de pedidos superado; reintentar después de `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos a esperar antes de reintentar.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Una dependencia no está disponible; reintentar con backoff.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "KilaApiKey": []
+          }
+        ],
+        "summary": "Listar series de numeración",
+        "tags": [
+          "numbering"
+        ]
+      }
+    },
+    "/v1/emitters/{emitter_id}/numbering/{document_type}/{establishment}/{point}": {
+      "get": {
+        "description": "Una serie; si todavía no existe, empieza en 1 (o después de lo inutilizado).\n\n**Scope:** `tenant:read` (también `platform:admin`).",
+        "operationId": "get_numbering_series_v1_emitters__emitter_id__numbering__document_type___establishment___point__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emitter_id",
+            "required": true,
+            "schema": {
+              "title": "Emitter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "factura",
+                "nota_credito",
+                "nota_debito"
+              ],
+              "title": "Document Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment",
+            "required": true,
+            "schema": {
+              "examples": [
+                "001"
+              ],
+              "pattern": "^[0-9]{3}$",
+              "title": "Establishment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "point",
+            "required": true,
+            "schema": {
+              "examples": [
+                "001"
+              ],
+              "pattern": "^[0-9]{3}$",
+              "title": "Point",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingSeriesEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Falta la API key o no es válida.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La credencial no tiene el scope que exige la operación.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso no existe o la credencial no tiene acceso a ese emisor.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicto de idempotencia o una precondición no cumplida (certificado activo, CSC, emisor activo, estado del documento).",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El body supera el límite configurado; ver `details.max_bytes`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El request o la configuración del emisor no permiten procesarlo; no se aplicó ningún cambio. Ver `code` y `details`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Límite de pedidos superado; reintentar después de `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos a esperar antes de reintentar.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Una dependencia no está disponible; reintentar con backoff.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "KilaApiKey": []
+          }
+        ],
+        "summary": "Obtener serie de numeración",
+        "tags": [
+          "numbering"
+        ]
+      },
+      "put": {
+        "description": "Declara el último número que emitió otro sistema en la serie.\n\nPara un emisor que migra de otro sistema y sigue con la misma serie: el\npróximo documento sale con `last_number + 1`. Se puede corregir (en\ncualquier sentido) mientras KilaSifen no haya numerado ningún documento de\nla serie; después responde `409 numbering.series_in_use`. Repetir el mismo\nvalor no cambia nada. Cada cambio queda auditado con la credencial que lo\nhizo. Los documentos del endpoint raw (sólo plataforma) no cierran la\nserie: traen su número dentro del XML y KilaSifen no lo registra.\n\n**Scope:** `fiscal:write` (también `platform:admin`).",
+        "operationId": "set_last_used_number_v1_emitters__emitter_id__numbering__document_type___establishment___point__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "emitter_id",
+            "required": true,
+            "schema": {
+              "title": "Emitter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "factura",
+                "nota_credito",
+                "nota_debito"
+              ],
+              "title": "Document Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "establishment",
+            "required": true,
+            "schema": {
+              "examples": [
+                "001"
+              ],
+              "pattern": "^[0-9]{3}$",
+              "title": "Establishment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "point",
+            "required": true,
+            "schema": {
+              "examples": [
+                "001"
+              ],
+              "pattern": "^[0-9]{3}$",
+              "title": "Point",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LastNumberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingSeriesEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Falta la API key o no es válida.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "La credencial no tiene el scope que exige la operación.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El recurso no existe o la credencial no tiene acceso a ese emisor.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflicto de idempotencia o una precondición no cumplida (certificado activo, CSC, emisor activo, estado del documento).",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El body supera el límite configurado; ver `details.max_bytes`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "El request o la configuración del emisor no permiten procesarlo; no se aplicó ningún cambio. Ver `code` y `details`.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Límite de pedidos superado; reintentar después de `Retry-After`.",
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos a esperar antes de reintentar.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Una dependencia no está disponible; reintentar con backoff.",
+            "headers": {
+              "X-Correlation-ID": {
+                "description": "Identificador de la solicitud, igual a `correlation_id` del body. Conservalo en los logs del ERP y en los tickets de soporte.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "KilaApiKey": []
+          }
+        ],
+        "summary": "Fijar el último número de otro sistema",
+        "tags": [
+          "numbering"
+        ]
+      }
+    },
     "/v1/emitters/{emitter_id}/queries/documents/{document_id}": {
       "get": {
         "description": "**Scope:** `tenant:read` (también `platform:admin`).",
@@ -15742,6 +16564,11 @@
       "description": "Seguimiento de procesos asíncronos.",
       "name": "jobs",
       "x-displayName": "Jobs"
+    },
+    {
+      "description": "Series de numeración y último número de un sistema anterior.",
+      "name": "numbering",
+      "x-displayName": "Numeración"
     },
     {
       "description": "Consultas de documentos y RUC en SIFEN.",

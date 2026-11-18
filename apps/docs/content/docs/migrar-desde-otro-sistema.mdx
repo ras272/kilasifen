@@ -1,0 +1,92 @@
+---
+title: Migrar desde otro sistema
+description: Seguí la numeración de un emisor que ya facturaba electrónicamente con otro sistema.
+icon: ArrowRightLeft
+---
+
+El timbrado, el certificado y el CSC son del contribuyente, no del sistema que
+los usaba: se cargan igual que en un alta nueva (ver [Emisores](/docs/emisores)
+y [Certificados y timbrado](/docs/certificados-y-timbrado)). Lo único propio de
+una migración es la numeración.
+
+## Dos caminos
+
+| | Punto de expedición nuevo | El mismo punto |
+| --- | --- | --- |
+| Qué hacés | Habilitás otro punto (por ejemplo `001-002`) y KilaSifen empieza en `0000001`. | Dejás de emitir en el otro sistema y declarás dónde quedó cada serie. |
+| Riesgo | Ninguno: los números nunca chocan. | Si el número declarado es menor que el real, se repiten números. |
+| Convivencia | Los dos sistemas pueden emitir a la vez durante el cambio. | Nunca emitas con los dos sistemas en el mismo punto. |
+
+Si podés, usá un punto nuevo: no hay nada que declarar.
+
+## Declarar dónde quedó una serie
+
+Una serie es un tipo de documento en un establecimiento y un punto: la factura
+`001-001` y la nota de crédito `001-001` son series distintas.
+
+1. Cerrá el otro sistema: que no quede ningún documento enviándose ni un lote
+   pendiente, y que cada uno tenga su resultado final.
+2. Anotá, para cada tipo que emitió en ese punto (factura, nota de crédito,
+   nota de débito), el **número más alto que usó**, aprobado o no.
+3. Declaralo antes de emitir el primer documento de la serie con KilaSifen:
+
+```bash
+curl -X PUT https://TU_API/v1/emitters/EMITTER_ID/numbering/factura/001/001 \
+  -H "X-API-Key: $KILA_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data '{"last_number": 1542}'
+```
+
+```json title="Respuesta"
+{
+  "data": {
+    "series": {
+      "document_type": "factura",
+      "establishment": "001",
+      "point": "001",
+      "last_number": 1542,
+      "next_number": 1543,
+      "in_use": false,
+      "updated_at": "2026-11-18T12:00:00Z"
+    }
+  },
+  "correlation_id": "7d33c16a-4ec1-4327-90f2-bc5517c120f2"
+}
+```
+
+4. Si alguno de esos números no quedó aprobado (rechazado, o reservado y nunca
+   enviado), [inutilizalo](/docs/eventos#inutilizar-numeración).
+5. Revisá `next_number` antes de emitir: con `GET
+   /v1/emitters/EMITTER_ID/numbering/factura/001/001` ves una serie (también
+   antes de declararla) y con `GET /v1/emitters/EMITTER_ID/numbering`, todas.
+
+## Reglas
+
+- Declarar requiere `fiscal:write`; leer, `tenant:read`.
+- `last_number` es el número solo, sin establecimiento ni punto (`1542`, no
+  `001-001-0001542`): un entero de `0` a `9999998`. `0` vuelve a empezar la
+  serie en 1; con `9999999` la serie ya no tendría un número siguiente.
+- Mientras KilaSifen no numeró ningún documento de la serie, el valor se puede
+  corregir en cualquier sentido (por ejemplo, si se tipeó `15420` en lugar de
+  `1542`). Desde el primer documento, en cualquier estado (también rechazado o
+  fallido), responde `409 numbering.series_in_use` con el último número en
+  `details.last_number`, y la serie ya no se puede tocar.
+- Repetir el mismo valor no cambia nada.
+- `000` no es un establecimiento ni un punto: responde
+  `422 numbering.invalid_establishment` o `numbering.invalid_point`.
+- Un emisor desactivado responde `409 emitters.inactive`.
+- `next_number` saltea los rangos inutilizados aprobados, igual que la emisión.
+- Cada cambio queda registrado con el valor anterior, el nuevo, el consumidor,
+  la credencial y la hora.
+- Los documentos del endpoint raw (sólo plataforma) no cierran la serie: traen
+  su número dentro del XML.
+
+## Lo que emitió el otro sistema
+
+- Las notas de crédito y de débito sobre una factura del otro sistema se emiten
+  con KilaSifen: el documento asociado se indica por su CDC (ver
+  [Notas de crédito](/docs/notas-de-credito)).
+- La cancelación y la nominación de esos documentos se hacen en el otro
+  sistema: en KilaSifen sólo existen para documentos que emitió KilaSifen.
+- Antes de cerrar la cuenta del otro sistema, exportá el XML y el KuDE de todo
+  lo emitido: el contribuyente tiene que conservarlos.

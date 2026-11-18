@@ -39,6 +39,7 @@ from kilasifen.api.routers.emitters import router as emitters_router
 from kilasifen.api.routers.events import router as events_router
 from kilasifen.api.routers.health import router as health_router
 from kilasifen.api.routers.jobs import router as jobs_router
+from kilasifen.api.routers.numbering import router as numbering_router
 from kilasifen.api.routers.queries import router as queries_router
 from kilasifen.api.routers.stampings import router as stampings_router
 from kilasifen.api.routers.webhooks import router as webhooks_router
@@ -71,6 +72,7 @@ _PROTECTED_ROUTERS: tuple[tuple[APIRouter, dict], ...] = (
     (emitters_router, _TENANT_ERROR_RESPONSES),
     (certificates_router, _TENANT_ERROR_RESPONSES),
     (stampings_router, _TENANT_ERROR_RESPONSES),
+    (numbering_router, _TENANT_ERROR_RESPONSES),
     (documents_router, _TENANT_ERROR_RESPONSES),
     (jobs_router, _READ_ONLY_ERROR_RESPONSES),
     (queries_router, _TENANT_ERROR_RESPONSES),
