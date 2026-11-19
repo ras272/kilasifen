@@ -301,6 +301,32 @@ def test_unsigned_xml_carries_a_neutral_dcarqr_until_signing() -> None:
     assert "80025298" not in dcarqr
 
 
+@pytest.mark.parametrize("timbrado", ["01234567", "12345678"])
+def test_printed_associated_document_keeps_its_stamping_number(timbrado: str) -> None:
+    # H005 dNTimDI is XSD tdNumTim: 8 characters, leading zeros included.
+    snapshot = _minimal_factura_snapshot()
+    snapshot["typed_contract"]["payload"]["documento_asociado"] = {
+        "tipo": "impreso",
+        "timbrado": timbrado,
+        "establecimiento": "001",
+        "punto": "001",
+        "numero": "123",
+        "tipo_documento_impreso": 1,
+        "fecha_emision": "2026-03-01",
+    }
+
+    emission_input = KilaSifenPayloadMapper().map_document(
+        _build_document(payload_snapshot=snapshot),
+        emitter=_build_emitter(),
+        stamping=_build_stamping(),
+    )
+
+    associated = ET.fromstring(emission_input.generated_xml).find(
+        f"{{{SIFEN_NS}}}DE/{{{SIFEN_NS}}}gCamDEAsoc"
+    )
+    assert associated.findtext(f"{{{SIFEN_NS}}}dNTimDI") == timbrado
+
+
 def _minimal_factura_snapshot() -> dict:
     return {
         "typed_contract": {

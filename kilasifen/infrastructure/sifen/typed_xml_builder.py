@@ -1249,7 +1249,8 @@ def _append_associated_document(
             max_value=4,
             field_name="documento_asociado.tipo_documento_impreso",
         )
-        _sub(asoc, "dNTimDI", str(int(timbrado)))
+        # tdNumTim is 8 characters with its leading zeros: never through int().
+        _sub(asoc, "dNTimDI", timbrado)
         _sub(asoc, "dEstDocAso", f"{int(est):03d}")
         _sub(asoc, "dPExpDocAso", f"{int(point):03d}")
         _sub(asoc, "dNumDocAso", f"{int(number):07d}")

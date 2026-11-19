@@ -636,6 +636,10 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Fixed
 
+- El timbrado de un documento asociado impreso (`documento_asociado.timbrado`,
+  `dNTimDI`) se escribe tal como llega. Antes pasaba por un entero y perdía
+  los ceros iniciales: `01234567` salía como `1234567`, que el XSD rechaza
+  (8 caracteres), y la plataforma fallaba al validar su propio XML.
 - Los pagos de una operación en moneda extranjera que suman exactamente
   `dTotGralOpe` (o `monto_entrega_inicial`) ±0,50 se aceptan también cuando
   hay pagos en guaraníes o en otra moneda. Antes cada uno se dividía por
