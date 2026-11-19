@@ -52,6 +52,9 @@ from kilasifen.infrastructure.db.repositories.job_outbox import (
     SqlAlchemyJobOutboxRepository,
 )
 from kilasifen.infrastructure.db.repositories.jobs import SqlAlchemyJobRepository
+from kilasifen.infrastructure.db.repositories.stampings import (
+    SqlAlchemyStampingRepository,
+)
 from kilasifen.infrastructure.db.repositories.webhooks import (
     SqlAlchemyWebhookRepository,
 )
@@ -257,6 +260,45 @@ def cancellation_webhooks(
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def voiding(context: _Context, monkeypatch: pytest.MonkeyPatch) -> _Context:
+    """An inutilization in the same database: no service can query it."""
+
+    monkeypatch.setattr(
+        event_service_module,
+        "build_signed_inutilization_event_group_xml",
+        lambda **_: _EVENT_XML,
+    )
+    store = EncryptedCertificateStore(context.encryption_key)
+    with _session(context) as session:
+        event, job, _range, _warnings = EventService(
+            event_repository=SqlAlchemyEventRepository(session),
+            emitter_repository=SqlAlchemyEmitterRepository(session, store),
+            document_repository=SqlAlchemyDocumentRepository(session),
+            certificate_repository=SqlAlchemyCertificateRepository(session),
+            job_repository=SqlAlchemyJobRepository(session),
+            certificate_store=store,
+            submission_gateway=_Gateway(),
+            inutilized_range_repository=(
+                SqlAlchemyInutilizedNumberRangeRepository(session)
+            ),
+            stamping_repository=SqlAlchemyStampingRepository(session),
+            queue=RecordingEventQueue(),
+            database_url=context.database_url,
+            encryption_key=context.encryption_key,
+        ).inutilize_numbers(
+            emitter_id="emitter-1",
+            timbrado="44444401",
+            document_type="factura",
+            establishment="001",
+            point="001",
+            numero_desde=30,
+            numero_hasta=35,
+            motivo="Rango no utilizado por contingencia",
+        )
+    return replace(context, job_id=job.id, event_id=event.id)
 
 
 def test_the_exact_request_is_committed_before_sifen_is_called(
@@ -580,6 +622,112 @@ def test_an_uncertain_event_that_exhausts_its_attempts_needs_reconciliation(
     payload = _run(
         context, retry, query=_Query(status=QUERY_FOUND, cancellation_registered=True)
     )
+    assert retry.submitted_requests == []
+    assert payload["event_status"] == "approved"
+
+
+def test_a_request_that_never_left_keeps_an_earlier_doubt(voiding: _Context) -> None:
+    """Timeout, then a resend that never left, then 4066 (ADR-0005 §11, 6).
+
+    The first request may have inutilized the range, and nothing since has
+    shown otherwise: 4066 is still not believed (DECISIONES F72).
+    """
+
+    _run(voiding, _Gateway(submit_error=SifenTimeoutError("timeout de lectura")))
+    payload = _run(
+        voiding,
+        _Gateway(submit_error=SifenRequestNotSentError("La solicitud no llego")),
+    )
+
+    event, job = _load(voiding)
+    assert payload["retryable"] is True
+    assert event.status == "retry_pending"
+    assert job.error_snapshot["category"] == "transport_not_sent"
+
+    payload = _run(voiding, _Gateway(outcome=_rejection("4066")))
+
+    event, job = _load(voiding)
+    assert payload["event_status"] == "reconciliation_required"
+    assert event.sifen_result_code == "4066"
+    assert job.status == "failed"
+    assert job.error_snapshot["category"] == "reconciliation_required"
+
+
+def test_4066_after_a_request_that_never_left_is_a_rejection(
+    voiding: _Context,
+) -> None:
+    _run(
+        voiding,
+        _Gateway(submit_error=SifenRequestNotSentError("La solicitud no llego")),
+    )
+    event, _ = _load(voiding)
+    assert event.status == "queued"
+
+    payload = _run(voiding, _Gateway(outcome=_rejection("4066")))
+
+    event, job = _load(voiding)
+    assert payload["event_status"] == "rejected"
+    assert job.error_snapshot["category"] == "sifen_rejection"
+
+
+@pytest.mark.parametrize("uncertain", [True, False])
+def test_a_last_request_that_never_left_fails_only_without_an_earlier_doubt(
+    voiding: _Context,
+    uncertain: bool,
+) -> None:
+    if uncertain:
+        _run(voiding, _Gateway(submit_error=SifenTimeoutError("timeout de lectura")))
+    _set_event_attempts(voiding, 4)
+
+    payload = _run(
+        voiding,
+        _Gateway(submit_error=SifenRequestNotSentError("La solicitud no llego")),
+    )
+
+    _, job = _load(voiding)
+    expected = "reconciliation_required" if uncertain else "failed"
+    assert payload["event_status"] == expected
+    assert job.error_snapshot["category"] == (
+        "reconciliation_required" if uncertain else "retry_exhausted"
+    )
+
+
+def test_an_unreadable_cdc_and_a_resend_that_never_left_keep_the_doubt(
+    context: _Context,
+) -> None:
+    """``xContenDE`` unreadable settles nothing; the resend never left."""
+
+    _run(context, _Gateway(submit_error=SifenTimeoutError("timeout de lectura")))
+    _set_event_attempts(context, 4)
+
+    query = _Query(status=QUERY_FOUND, readable=False)
+    payload = _run(
+        context,
+        _Gateway(submit_error=SifenRequestNotSentError("La solicitud no llego")),
+        query=query,
+    )
+
+    _, job = _load(context)
+    assert query.calls == 1
+    assert payload["event_status"] == "reconciliation_required"
+    assert job.error_snapshot["category"] == "reconciliation_required"
+
+
+def test_a_cancellation_not_sent_after_a_doubt_is_queried_again(
+    context: _Context,
+) -> None:
+    _run(context, _Gateway(submit_error=SifenTimeoutError("timeout de lectura")))
+    _run(
+        context,
+        _Gateway(submit_error=SifenRequestNotSentError("La solicitud no llego")),
+        query=_Query(status=QUERY_FOUND, readable=False),
+    )
+
+    retry = _Gateway()
+    query = _Query(status=QUERY_FOUND, cancellation_registered=True)
+    payload = _run(context, retry, query=query)
+
+    assert query.calls == 1
     assert retry.submitted_requests == []
     assert payload["event_status"] == "approved"
 

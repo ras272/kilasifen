@@ -101,7 +101,7 @@ Lo que la norma oficial no resuelve y la opción explícita que tomó la platafo
 | Significado de `0421` en siConsDE (Tabla G vs §12.3.4.3) | Error de la consulta: no dice nada del CDC. |
 | Si un DTE cancelado responde `0420` o `0422` | Con `0422` se mira `xContEv`; con `0420` una cancelación pendiente queda `reconciliation_required` sin reenviar. |
 | Qué código devuelve un reintento de cancelación ya registrada (4002/4003/4009/4010) | Ante cualquiera de ellos se consulta el CDC antes de creer el rechazo. `4003` nunca se cree: sin la cancelación visible en `xContEv`, el evento queda `reconciliation_required`. |
-| Cómo verificar una inutilización tras un timeout (no hay servicio) | Un `4066` después de un intento incierto deja el evento `reconciliation_required`. |
+| Cómo verificar una inutilización tras un timeout (no hay servicio) | Un `4066` después de un intento incierto deja el evento `reconciliation_required`, aunque entre medio un reenvío no haya salido: un request que no salió no despeja la duda (el evento sigue `retry_pending`). |
 | Hora de aprobación de un DE aprobado por consulta o lote (no viene en la respuesta) | Cota inferior: la mayor de `dFecFirma` y la creación del documento; el plazo local cierra antes que el de SIFEN. |
 | Si SIFEN aplica 4065 a un DTE cancelado al inutilizar | Se bloquea por precaución. |
 | Plazo para nominar una FE (la NT 14 no trae validación de plazo; el texto del Decreto 872/2023 no se pudo consultar) | Sin plazo local; decide SIFEN. |

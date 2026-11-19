@@ -636,6 +636,13 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Fixed
 
+- Un evento cuyo envío fue incierto (timeout, respuesta ilegible) sigue
+  `retry_pending` si el reenvío siguiente no llega a salir. Antes volvía a
+  `queued` y se olvidaba la duda: una inutilización que después recibía `4066`
+  quedaba `rejected` aunque el primer envío pudo registrarla, el intento
+  siguiente de una cancelación o nominación se reenviaba sin consultar antes
+  el CDC, y un evento que agotaba los intentos así quedaba `failed` en lugar
+  de `reconciliation_required`.
 - El KuDE de una venta a crédito en cuotas imprime la cantidad de cuotas en
   «Datos de la operación», y `GET .../kude/data` la devuelve en
   `datos_generales.cantidad_cuotas`. Antes se leía `dCantCuoCre`, un elemento

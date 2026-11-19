@@ -367,15 +367,22 @@ class EventReconciliationUnavailable:
 
 @dataclass(frozen=True, slots=True)
 class EventRequestNotSent:
-    """The request provably never reached SIFEN."""
+    """The request provably never reached SIFEN.
+
+    It settles nothing about an earlier attempt: after an uncertain one the
+    event stays ``retry_pending``, so the next attempt is still reconciled
+    (a 4066 is not believed, a cancellation or nominacion is read back from
+    ``xContEv`` first) and running out of attempts leaves it for an operator.
+    """
 
     message: str
+    after_uncertain_attempt: bool = False
 
     def apply(self, event: Event, job: Job) -> tuple[Event, Job, str | None]:
         return (
             replace(
                 event,
-                status="queued",
+                status="retry_pending" if self.after_uncertain_attempt else "queued",
                 sifen_result_message=self.message,
                 updated_at=_now(),
             ),
@@ -500,7 +507,7 @@ def send_event_attempt(
             exc_info=not isinstance(exc, SifenError),
         )
         if never_left:
-            return EventRequestNotSent(message)
+            return EventRequestNotSent(message, attempt.after_uncertain_attempt)
         return EventOutcomeUnknown(message)
     return EventAnswered(outcome)
 
