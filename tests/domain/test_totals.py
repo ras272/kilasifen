@@ -531,6 +531,65 @@ def test_payment_rate_follows_the_currency_of_the_payment() -> None:
     assert (dollars.currency, dollars.exchange_rate) == ("USD", D("7300"))  # 1556
 
 
+def _usd_paid_in_guaranies(rate: str, price: str, amounts: tuple[str, ...]) -> dict:
+    return {
+        "moneda": "USD",
+        "condicion_tipo_cambio": 1,
+        "tipo_cambio": rate,
+        "items": [_item(precio_unitario=price)],
+        "condicion_operacion": {
+            "tipo": "contado",
+            "formas_pago": [
+                {"tipo": "efectivo", "monto": amount, "moneda": "PYG"}
+                for amount in amounts
+            ],
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("rate", "price", "amounts"),
+    [
+        # Exactly 0.50 short (99.50 USD and 1 USD for 1.50): summing the
+        # quotients of D018 rounded to 60 digits used to land just past it.
+        ("7300", "100", ("76975", "76975", "572400")),
+        ("3", "1.5", ("1", "1", "1")),
+        # Exactly 0.50 over and under with two payments, and one E608 unit
+        # (0.0001) inside each limit.
+        ("7300", "100", ("400000", "333650")),
+        ("7300", "100", ("400000", "326350")),
+        ("7300", "100", ("76975", "76975", "572400.0001")),
+        ("3", "1.5", ("1", "1", "1.0001")),
+        ("7300", "100", ("400000", "333649.9999")),
+        ("7300", "100", ("400000", "326350.0001")),
+    ],
+)
+def test_converted_payments_on_the_tolerance_limit_are_accepted(
+    rate: str, price: str, amounts: tuple[str, ...]
+) -> None:
+    plan = _plan(_usd_paid_in_guaranies(rate, price, amounts))
+
+    assert len(plan.forms) == len(amounts)
+
+
+@pytest.mark.parametrize(
+    ("rate", "price", "amounts"),
+    [
+        ("7300", "100", ("76975", "76975", "572399.9999")),
+        ("3", "1.5", ("1", "1", "0.9999")),
+        ("7300", "100", ("400000", "333650.0001")),
+        ("7300", "100", ("400000", "326349.9999")),
+    ],
+)
+def test_converted_payments_one_unit_past_the_limit_are_refused(
+    rate: str, price: str, amounts: tuple[str, ...]
+) -> None:
+    _plan_refused(
+        "documents.condicion_operacion.formas_pago.total_mismatch",
+        _usd_paid_in_guaranies(rate, price, amounts),
+    )
+
+
 def test_foreign_payment_in_a_guarani_operation_needs_its_rate() -> None:
     payload = {
         "items": [_item(precio_unitario="730000")],

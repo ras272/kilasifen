@@ -72,6 +72,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Context, Decimal, localcontext
+from fractions import Fraction
 
 from kilasifen.domain.common.errors import FiscalRuleError
 
@@ -802,31 +803,32 @@ def _require_payments_cover(
 
     A payment in another currency goes through guaranies with its E611 and,
     for a foreign operation, D018. Without D018 (D017 = 2) such a payment
-    cannot be converted and the check is skipped.
+    cannot be converted and the check is skipped. The sum is exact
+    (rationals): adding quotients of D018 rounded to 60 digits could push a
+    plan exactly on the 0.50 limit just past it.
     """
 
-    paid = ZERO
-    with localcontext(_CONTEXT):
-        for form in forms:
-            converted = _in_operation_currency(form, amounts=amounts)
-            if converted is None:
-                return
-            paid += converted
-        if abs(paid - target) > PAYMENT_TOLERANCE:
-            raise TotalsRuleError(code)
+    paid = Fraction(0)
+    for form in forms:
+        converted = _in_operation_currency(form, amounts=amounts)
+        if converted is None:
+            return
+        paid += converted
+    if abs(paid - Fraction(target)) > Fraction(PAYMENT_TOLERANCE):
+        raise TotalsRuleError(code)
 
 
 def _in_operation_currency(
     form: PaymentForm, *, amounts: DocumentAmounts
-) -> Decimal | None:
+) -> Fraction | None:
     if form.currency == amounts.currency:
-        return form.amount
+        return Fraction(form.amount)
     # E611 is None only for a payment in guaranies (1557).
-    in_guaranies = form.amount * (form.exchange_rate or Decimal("1"))
+    in_guaranies = Fraction(form.amount) * Fraction(form.exchange_rate or 1)
     if amounts.currency == GUARANI:
         return in_guaranies
     if amounts.exchange_condition == 1 and amounts.exchange_rate is not None:
-        return in_guaranies / amounts.exchange_rate
+        return in_guaranies / Fraction(amounts.exchange_rate)
     return None
 
 

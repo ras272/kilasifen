@@ -636,6 +636,13 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Fixed
 
+- Los pagos de una operación en moneda extranjera que suman exactamente
+  `dTotGralOpe` (o `monto_entrega_inicial`) ±0,50 se aceptan también cuando
+  hay pagos en guaraníes o en otra moneda. Antes cada uno se dividía por
+  `tipo_cambio` con 60 dígitos y la suma de esos cocientes podía quedar apenas
+  fuera de la tolerancia: 76.975 + 76.975 + 572.400 PYG para 100 USD a 7.300
+  respondía `422` con `documents.condicion_operacion.formas_pago.total_mismatch`.
+  La suma ahora es exacta; fuera del límite exacto ningún resultado cambia.
 - `POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry` (y el reintento de la
   consola) ya no vuelve a encolar el job de un documento que no admite más
   intentos: aprobado, cancelado, inutilizado o rechazado en firme por el
