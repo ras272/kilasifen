@@ -179,7 +179,8 @@ def _build_datos_generales(
     if g_cond is not None and cond_code == "2":
         g_credito = g_cond.find(_t("gPagCred"))
         if g_credito is not None:
-            cuotas_text = _text(g_credito, "dCantCuoCre")
+            # E644 dCuotas (XSD v150 tgPagCred).
+            cuotas_text = _text(g_credito, "dCuotas")
             if cuotas_text:
                 try:
                     cuotas = int(cuotas_text)

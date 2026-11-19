@@ -566,3 +566,14 @@ def test_kude_data_carries_the_exonerated_subtotal_rounding_and_commission():
     assert rounding["comision"] is None
     assert exonerated["subtotal_exonerado"] == "15000"
     assert exonerated["redondeo"] == "0"
+
+
+def test_kude_prints_the_number_of_instalments(monkeypatch):
+    # E644 dCuotas (XSD v150 tgPagCred): the golden credit has three.
+    document = _document_for_scenario("factura_credito_cuotas", "factura")
+
+    data = extract_kude_data(document=document, emitter=_emitter())["kude"]
+    texts = _drawn_texts(monkeypatch, document)
+
+    assert data["datos_generales"]["cantidad_cuotas"] == 3
+    assert _printed_after(texts, "Cuotas") == "3"

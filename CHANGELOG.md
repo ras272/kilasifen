@@ -636,6 +636,10 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Fixed
 
+- El KuDE de una venta a crédito en cuotas imprime la cantidad de cuotas en
+  «Datos de la operación», y `GET .../kude/data` la devuelve en
+  `datos_generales.cantidad_cuotas`. Antes se leía `dCantCuoCre`, un elemento
+  que el XSD v150 no tiene (es `dCuotas`, E644), y el valor era siempre nulo.
 - El timbrado de un documento asociado impreso (`documento_asociado.timbrado`,
   `dNTimDI`) se escribe tal como llega. Antes pasaba por un entero y perdía
   los ceros iniciales: `01234567` salía como `1234567`, que el XSD rechaza
