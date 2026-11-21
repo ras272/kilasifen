@@ -129,12 +129,12 @@ python -m pytest tests/api tests/application tests/domain tests/infrastructure -
 - Sin `KILA_SIFEN_TEST_DATABASE_URL` los tests de plataforma usan SQLite.
   Apuntándola a PostgreSQL, cada test trabaja en un schema propio; el marcador
   `requires_postgres` identifica los que necesitan ese backend.
-- Referencia medida el 2026-11-18 (Python 3.12, sin
-  `KILA_SIFEN_TEST_DATABASE_URL`, `python -m pytest tests/ -q`): 2237 passed,
+- Referencia medida el 2026-11-21 (Python 3.12, sin
+  `KILA_SIFEN_TEST_DATABASE_URL`, `python -m pytest tests/ -q`): 2258 passed,
   13 skipped (once de ellos solo corren contra PostgreSQL). Ya no queda ningún
   xfail. Si el número cambia, que sea por tests agregados o quitados a
   propósito. Con `trio` instalado en el entorno, anyio corre además la
-  variante `[trio]` de 9 tests asíncronos (2246 passed).
+  variante `[trio]` de 9 tests asíncronos (2267 passed).
 - Chequeo de versiones nuevas de los XSD en la SET (hace red; se corre a mano
   o desde el job semanal del workflow):
   `CHECK_SCHEMA_UPDATES=1 python -m pytest tests/test_schema_versions.py::TestSchemaUpdates`.
