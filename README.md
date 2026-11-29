@@ -85,7 +85,10 @@ desde tu propio código.
 - Webhooks firmados con HMAC, con reintentos y defensa contra SSRF.
 - Varios consumidores aislados: cada API key ve solo los emisores de su
   consumidor, y los certificados, contraseñas y CSC se guardan cifrados.
-- Sandbox determinista: solo con `KILA_SIFEN_ENVIRONMENT=test`, el encabezado
+- Emisores de prueba y de producción en la misma instalación: cada envío va
+  al ambiente SIFEN de su emisor, y un emisor de prueba nunca llega a
+  producción (ADR-0006).
+- Sandbox determinista: para emisores de prueba, el encabezado
   `X-Kila-Test-Outcome` fuerza resultados reproducibles (aprobado, rechazado,
   timeout, respuesta perdida…).
 
@@ -130,10 +133,11 @@ encolados sobreviven a un reinicio), un paso de migración
 `documents`, `events` y `webhooks`) y el despachador del outbox. Sólo la API
 conserva el healthcheck HTTP de la imagen; worker, outbox y migración no sirven
 HTTP y lo tienen deshabilitado. Todo queda publicado solo en loopback. Con `.env.example` el SIFEN apunta al ambiente de
-pruebas. Para apuntar a producción (`KILA_SIFEN_SIFEN_ENVIRONMENT=production`)
-la configuración exige además `KILA_SIFEN_ENVIRONMENT=production` y
-`KILA_SIFEN_ENABLE_PRODUCTION=true`; si falta alguna, la configuración se
-rechaza al iniciar.
+pruebas. `KILA_SIFEN_SIFEN_ENVIRONMENT` dice hasta dónde llega la instalación:
+con `test` sólo atiende emisores de prueba; con `production` atiende emisores
+de los dos ambientes y cada uno emite en el suyo. `production` exige además
+`KILA_SIFEN_ENVIRONMENT=production` y `KILA_SIFEN_ENABLE_PRODUCTION=true`; si
+falta alguna, la configuración se rechaza al iniciar.
 
 `.env.example` deja en `true` `KILA_SIFEN_DOCUMENT_AUTO_ENQUEUE` (lo lee la
 API) y `KILA_SIFEN_DOCUMENT_PUBLISH_WEBHOOKS` (lo lee el worker). Mantenelos

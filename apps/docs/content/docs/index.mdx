@@ -40,7 +40,9 @@ Del lado de tu integración queda:
 - Cancelación, inutilización y nominación asíncronas.
 - Webhooks firmados con HMAC y timestamp, con reintentos y reenvío manual
   (replay).
-- Sandbox determinístico en instancias con `KILA_SIFEN_ENVIRONMENT=test`.
+- Emisores de prueba y de producción en la misma instalación: cada uno emite
+  en su ambiente SIFEN.
+- Sandbox determinístico para emisores de prueba.
 - Aislamiento por consumidor, emisor y scopes.
 
 La API tipada no emite autofacturas, notas de remisión ni boletas (`iTiDE` 4,

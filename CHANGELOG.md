@@ -270,6 +270,19 @@ revisar la guía de migración de esta sección.
   JavaScript, una clave ausente, en blanco o de más de 128 caracteres lanza
   `TypeError` antes de enviar el pedido. La API HTTP no cambia:
   `idempotency_key` sigue siendo opcional allí.
+- El sandbox sigue al emisor, no al runtime (ADR-0006): `X-Kila-Test-Outcome`
+  se acepta para un emisor con `tax_environment: test` en cualquier
+  instalación y, para uno de producción, responde
+  `422 sandbox.test_emitter_required` (`details.required_tax_environment`),
+  que reemplaza a `sandbox.test_runtime_required`. `SandboxOutcomePolicy` ya no
+  recibe argumentos y `apply`/`resolve` piden `tax_environment`;
+  `DeterministicSandboxTransport` y `DeterministicSandboxQueryGateway` reciben
+  `tax_environment` en lugar de `runtime_environment`.
+- `details.allowed` de `emitters.tax_environment_mismatch` es una lista con los
+  ambientes que permite la instalación (antes, un texto).
+- Los gateways y servicios rechazan un ambiente desconocido, no permitido o mal
+  ruteado con `TaxEnvironmentError`
+  (`kilasifen.domain.emitters.environments`), antes `SifenValidationError`.
 
 ### Guía de migración
 
@@ -319,9 +332,31 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 | Documentos firmados por una versión anterior que siguen en `retry_pending` o `reconciliation_required` | Se reenvían tal cual, con el `dCarQR` de esa versión (por ejemplo `dRucRec` con el D210 de un no contribuyente), que el SIFEN puede rechazar con 2500. Dejar que terminen antes de actualizar; si alguno se rechaza, tratarlo como cualquier rechazo (MT v150 §6.5; Decreto 872/2023 Art. 29) |
 | `kila.facturas.create(emitterId, input)` (y las notas) sin opciones en el SDK TypeScript | `kila.facturas.create(emitterId, input, { idempotencyKey })`, con una clave estable guardada con la venta |
 | Un KuDE propio armado con `/kude/data` que redondea los montos | Imprimir el literal completo de cada monto (MT v150 §13.2 y §6.6), cambiando sólo los separadores |
+| Comparar el código `sandbox.test_runtime_required` | `sandbox.test_emitter_required`; el sandbox depende del `tax_environment` del emisor, no de `KILA_SIFEN_ENVIRONMENT` |
+| `SandboxOutcomePolicy(runtime).apply(snapshot, outcome)` / `.resolve(snapshot)` | `SandboxOutcomePolicy().apply(snapshot, outcome, tax_environment=...)` / `.resolve(snapshot, tax_environment=...)` |
+| `DeterministicSandboxTransport(runtime_environment=..., outcome=...)` (y el gateway de consulta) | `DeterministicSandboxTransport(tax_environment=<emisor>, outcome=...)` |
+| `details.allowed == "test"` en `emitters.tax_environment_mismatch` | `details.allowed == ["test"]` (o `["production", "test"]`) |
+| `except SifenValidationError` alrededor de un gateway para detectar otro ambiente | `except TaxEnvironmentError`, con `code` y `details` |
 
 ### Added
 
+- Un ambiente SIFEN por emisor en la misma instalación (ADR-0006).
+  `KILA_SIFEN_SIFEN_ENVIRONMENT` dice hasta dónde llega la instalación: `test`
+  acepta sólo emisores de prueba, como antes; `production` acepta emisores de
+  prueba y de producción. Toda llamada al SIFEN (recepción, consulta de DE y de
+  RUC, eventos) toma el servidor del `tax_environment` del emisor por un único
+  mapeo explícito (`infrastructure/sifen/routing.py`) y comprueba que la
+  dirección sea la del servidor oficial de ese ambiente antes de conectarse. Un
+  ambiente desconocido, no permitido o mal ruteado no envía nada; en los
+  workers es una falla final `environment_refused`, nunca un reenvío.
+- El ambiente de un emisor queda fijo cuando emitió: con un documento o evento
+  en cualquier estado, una serie con números usados o un ajuste de numeración,
+  cambiarlo responde `409 emitters.tax_environment_locked`.
+- Documentos y eventos registran su ambiente (`sifen_environment`, expuesto en
+  las respuestas), tomado del emisor al crearse (revisión `20261129_18`, que
+  completa las filas existentes desde su emisor). Antes de enviar, el worker
+  comprueba que registro, emisor, instalación y servidor coincidan y que el XML
+  firmado lleve el QR de ese ambiente.
 - Migración desde otro sistema: `PUT
   /v1/emitters/{emitter_id}/numbering/{document_type}/{establishment}/{point}`
   con `last_number` declara el número más alto que usó el sistema anterior en
@@ -428,6 +463,9 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 
 ### Changed
 
+- El KuDE imprime el ambiente que registró el documento y rechaza uno
+  desconocido (`documents.kude.environment_unknown`) en lugar de rotularlo
+  como producción.
 - `PreloadedWorker`: el worker de RQ carga el código de los jobs y compila los
   XSD una sola vez, antes de bifurcar cada job; antes cada documento, evento o
   webhook pagaba alrededor de 1 s de imports. Compose y el runbook de Railway

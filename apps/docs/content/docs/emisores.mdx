@@ -83,11 +83,21 @@ curl -X POST https://TU_API/v1/emitters \
   otro integrador, por ejemplo un prefijo de tu ERP y el id interno del
   cliente.
 - Guardá el `id` de la respuesta y usalo en todas las rutas.
-- `tax_environment` tiene que ser el ambiente SIFEN de la instalación
-  (`KILA_SIFEN_SIFEN_ENVIRONMENT`). Si no lo es, la respuesta es
-  `422 emitters.tax_environment_mismatch`, con el valor permitido en
-  `details.allowed`. Un `PATCH` tampoco puede pasarlo a otro ambiente: un
-  emisor de producción se da de alta en la instalación de producción.
+- `tax_environment` es el ambiente SIFEN del emisor: todos sus documentos,
+  eventos y consultas van a ese ambiente (`test` a `sifen-test.set.gov.py`,
+  `production` a `sifen.set.gov.py`). Tiene que estar permitido por la
+  instalación: con `KILA_SIFEN_SIFEN_ENVIRONMENT=test` sólo se aceptan
+  emisores `test`; con `production`, emisores de los dos ambientes en la misma
+  instalación. Si no está permitido, la respuesta es
+  `422 emitters.tax_environment_mismatch`, con los valores permitidos en
+  `details.allowed` (una lista).
+- Un `PATCH` puede cambiar `tax_environment` mientras el emisor no emitió.
+  Desde que tiene un documento o un evento (en cualquier estado), una serie con
+  números usados o un ajuste de numeración, otro valor responde
+  `409 emitters.tax_environment_locked`, con el ambiente actual en
+  `details.tax_environment`. Así ningún número, CDC ni evento del emisor existe
+  en dos ambientes. Para facturar de verdad se da de alta un emisor nuevo de
+  producción, con su certificado y su timbrado reales.
 - En el alta también se pueden enviar `csc`, `csc_id` y `fiscal_profile`
   (ver abajo).
 
@@ -173,6 +183,13 @@ el campo en `details.errors`. El par RUC + DV es único en la plataforma: si se
 repite, la respuesta es `409 emitters.tax_id_conflict`. RUC y DV no se pueden
 cambiar después: un `PATCH` no los modifica. `legal_name` sí se puede cambiar
 con `PATCH` y `tenant:write`.
+
+<Callout type="warn" title="Un RUC por instalación">
+  RUC + DV son únicos en toda la plataforma, también entre ambientes. Un RUC
+  que ya emitió como emisor `test` no puede tener otro emisor de producción en
+  la misma instalación, y su ambiente quedó fijo: para facturar de verdad con
+  ese RUC hace falta otra instalación.
+</Callout>
 
 <Callout type="warn" title="Razón social en el ambiente de pruebas">
   El MT v150 (D105, validación `1263`) pide en pruebas un texto fijo en

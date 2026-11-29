@@ -91,7 +91,7 @@ emitiría una segunda factura. El SDK la envía en el body como
 
 ## Resultados del sandbox
 
-En un despliegue con `KILA_SIFEN_ENVIRONMENT=test`, `sandboxOutcome` fuerza el
+Con un emisor de `tax_environment: test`, `sandboxOutcome` fuerza el
 resultado del SIFEN sin armar el header `X-Kila-Test-Outcome` a mano (el SDK
 rechaza ese header si lo agregás vos). Acepta los cinco valores del contrato:
 `approved`, `approved_with_observation`, `rejected`, `transport_timeout` y

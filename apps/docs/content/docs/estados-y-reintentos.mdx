@@ -108,6 +108,7 @@ timbrado. No lo pongas en un bucle automático: un rechazo definitivo o un
 | `retry_exhausted` | `queued` o `rejected` | Se agotaron los intentos sin un DTE aprobado (`0420`, request que no salió, `0161`/`0162` o `0160` sin detalle); reintentar el job reenvía el mismo DE firmado. |
 | `reconciliation_required` | `reconciliation_required` | Se agotaron los intentos sin conocer el resultado. |
 | `concurrent_update` | terminal | Otra operación cerró el documento mientras el intento esperaba a SIFEN. |
+| `environment_refused` | `failed` o pendiente | El ambiente SIFEN del intento se rechazó antes de enviar nada: no lo permite la instalación, el documento y su emisor no coinciden, el XML firmado lleva el QR de otro ambiente o una directiva del sandbox está en un documento de un emisor de producción (`code` y `details` lo dicen). No se reintenta solo; un documento que pudo llegar al SIFEN sigue pendiente. Corregir los datos y reintentar el job. |
 
 ## Cómo se lee la respuesta de SIFEN
 

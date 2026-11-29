@@ -336,12 +336,14 @@ servidor.
 
 ## Sandbox determinístico
 
-Sólo cuando `KILA_SIFEN_ENVIRONMENT=test`, una emisión puede solicitar un
-resultado reproducible con `X-Kila-Test-Outcome`: `approved`,
+Para un emisor con `tax_environment: test`, en cualquier instalación, una
+emisión puede solicitar un resultado reproducible con `X-Kila-Test-Outcome`:
+`approved`,
 `approved_with_observation`, `rejected`, `transport_timeout` o
 `accepted_but_response_lost`. El XML, CDC, firma, persistencia y workers reales
-siguen ejecutándose; únicamente se sustituye el transporte de red a SIFEN. El
-mismo header es rechazado en staging y producción.
+siguen ejecutándose; únicamente se sustituye el transporte de red a SIFEN. Para
+un emisor de producción el header se rechaza con
+`422 sandbox.test_emitter_required`.
 
 ## Recibo Electrónico de Dinero
 

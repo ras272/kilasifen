@@ -11,10 +11,10 @@ la consulta por CDC que hace ese job.
 
 ## Requisitos
 
-- Una instancia con `KILA_SIFEN_ENVIRONMENT=test`. Con cualquier otro valor,
-  incluido `development` (el valor por defecto), staging y producción, el
-  header responde `422 sandbox.test_runtime_required`.
-- Un emisor con `tax_environment: test`, perfil fiscal completo, CSC con su
+- Un emisor con `tax_environment: test`, en cualquier instalación (también
+  una de producción que atiende emisores de prueba). Para un emisor de
+  producción el header responde `422 sandbox.test_emitter_required` y no se
+  crea nada. El emisor necesita además perfil fiscal completo, CSC con su
   `csc_id` (el QR también se calcula de verdad), un certificado PKCS#12 activo
   (la firma es real, así que el certificado tiene que estar vigente, con clave
   RSA de al menos 2048 bits y el RUC del emisor) y un timbrado vigente en la
@@ -75,8 +75,8 @@ integración converge por consulta y nunca por doble emisión.
   nominación y la inutilización usan el SIFEN de pruebas real aunque el documento sea del
   sandbox, y SIFEN no conoce ese CDC. No las uses con documentos del sandbox.
   Lo mismo vale para una nota de crédito o débito creada sin el header que
-  asocia una factura del sandbox. Con `KILA_SIFEN_ENVIRONMENT=test` ese tráfico
-  nunca llega a producción.
+  asocia una factura del sandbox. Como el emisor del sandbox es de `test`, ese
+  tráfico va siempre a `sifen-test` y nunca llega a producción.
 </Callout>
 
 Un documento del sandbox consume la numeración real del emisor (la misma
@@ -85,8 +85,10 @@ llevan el RUC del emisor. Usá un emisor o un punto de expedición exclusivo
 para el sandbox, así no dejás huecos en la numeración de tus pruebas reales.
 
 <Callout type="warn" title="Barrera de ambiente">
-  Fuera de `KILA_SIFEN_ENVIRONMENT=test` el header responde
-  `422 sandbox.test_runtime_required`. Además, el worker y el propio simulador
-  vuelven a validar el ambiente, y que el emisor sea de `test`, antes de
-  ejecutar la simulación.
+  Decide el ambiente del emisor, no el de la instalación: para un emisor de
+  producción el header responde `422 sandbox.test_emitter_required`. El worker
+  vuelve a validarlo al leer la directiva guardada (una directiva en un
+  documento de un emisor de producción se rechaza como falla final
+  `environment_refused`, sin enviar nada) y el propio simulador no se
+  construye para un emisor que no sea de `test`.
 </Callout>

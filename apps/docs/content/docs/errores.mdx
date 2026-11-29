@@ -166,7 +166,11 @@ ERP para revisarlos.
 | `certificates.upload_too_large` | `413` | El PKCS#12 supera su límite propio; `details.max_bytes`. |
 | `certificates.unsupported_media_type` | `415` | Enviar el archivo como `application/x-pkcs12`, `application/pkcs12` u `application/octet-stream`. |
 | `queries.invalid_ruc`, `queries.invalid_cdc` | `422` | Corregir el RUC o el CDC de la consulta. |
-| `sandbox.test_runtime_required` | `422` | `X-Kila-Test-Outcome` sólo funciona en un despliegue con `KILA_SIFEN_ENVIRONMENT=test` (`details.required_environment`). Ver [Sandbox](/docs/sandbox). |
+| `sandbox.test_emitter_required` | `422` | `X-Kila-Test-Outcome` sólo funciona para un emisor con `tax_environment: test` (`details.required_tax_environment`). Ver [Sandbox](/docs/sandbox). |
+| `emitters.tax_environment_mismatch` | `422` | La instalación no permite ese ambiente para el emisor; los permitidos van en `details.allowed`. Ver [Emisores](/docs/emisores). |
+| `emitters.tax_environment_locked` | `409` | El emisor ya emitió: su ambiente no cambia (`details.tax_environment`). |
+| `sifen.environment_not_allowed` | `422` | La instalación no permite el ambiente del emisor para esa consulta (`details.tax_environment`, `details.allowed`). |
+| `sifen.environment_mismatch` | `422` | El ambiente que registró el documento no es el de su emisor (`details.recorded`, `details.emitter`); no se consulta nada. |
 | `limits.rate_exceeded`, `limits.concurrency_exceeded` | `429` | Límite de la credencial: esperar `Retry-After`. |
 | `limits.pre_auth_rate_exceeded`, `limits.pre_auth_concurrency_exceeded` | `429` | Límite por origen, antes de autenticar: esperar `Retry-After`. |
 | `limits.backend_unavailable` | `503` | El limitador no está disponible: reintentar con backoff. |

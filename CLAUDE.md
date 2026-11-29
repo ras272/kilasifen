@@ -69,7 +69,8 @@ kilasifen/
   repositories/        interfaces abstractas de persistencia
   infrastructure/
     db/                SQLAlchemy: modelos, sesión y repositorios concretos
-    sifen/             typed_xml_builder, typed_event_builder, gateway al engine
+    sifen/             typed_xml_builder, typed_event_builder, routing (ambiente
+                       de cada emisor), gateway al engine
     jobs/              cola RQ, workers y outbox_worker
     kude/  crypto/  webhooks/  limits/  sandbox/
   admin/               consola administrativa (router + plantillas Jinja)
@@ -129,12 +130,13 @@ python -m pytest tests/api tests/application tests/domain tests/infrastructure -
 - Sin `KILA_SIFEN_TEST_DATABASE_URL` los tests de plataforma usan SQLite.
   Apuntándola a PostgreSQL, cada test trabaja en un schema propio; el marcador
   `requires_postgres` identifica los que necesitan ese backend.
-- Referencia medida el 2026-11-21 (Python 3.12, sin
-  `KILA_SIFEN_TEST_DATABASE_URL`, `python -m pytest tests/ -q`): 2258 passed,
+- Referencia medida el 2026-11-29 (Python 3.12, sin
+  `KILA_SIFEN_TEST_DATABASE_URL`, `python -m pytest tests/ -q`): 2354 passed,
   13 skipped (once de ellos solo corren contra PostgreSQL). Ya no queda ningún
   xfail. Si el número cambia, que sea por tests agregados o quitados a
   propósito. Con `trio` instalado en el entorno, anyio corre además la
-  variante `[trio]` de 9 tests asíncronos (2267 passed).
+  variante `[trio]` de 9 tests asíncronos (2363 passed); en ese entorno,
+  `-k "not trio"` da la cifra sin ella.
 - Chequeo de versiones nuevas de los XSD en la SET (hace red; se corre a mano
   o desde el job semanal del workflow):
   `CHECK_SCHEMA_UPDATES=1 python -m pytest tests/test_schema_versions.py::TestSchemaUpdates`.
@@ -319,6 +321,22 @@ Antes de tocar `apps/docs`, leer su `AGENTS.md`.
   cifrados y las respuestas de la API no los devuelven (el emisor expone
   `csc_configured`, no el CSC). Los logs no deben exponer datos sensibles
   (regla 9 de `AGENTS.md`).
+- **Ambientes SIFEN (ADR-0006).** `KILA_SIFEN_SIFEN_ENVIRONMENT` dice hasta
+  dónde llega la instalación: `test` acepta sólo emisores `test`;
+  `production` (que el validador de `config.py` sólo admite con
+  `KILA_SIFEN_ENVIRONMENT=production` y `KILA_SIFEN_ENABLE_PRODUCTION=true`)
+  acepta los dos. `allowed_tax_environments` (`domain/emitters/environments.py`)
+  deriva ese conjunto y es lo único que lo calcula. Toda llamada al SIFEN toma
+  el servidor del `tax_environment` del emisor por el mapeo de
+  `infrastructure/sifen/routing.py`, sin rama `else`, y comprueba el servidor
+  oficial antes de conectarse; nunca se resuelve el ambiente de otra forma.
+  Documentos y eventos registran su `sifen_environment` al crearse y el
+  worker exige que registro, emisor, instalación, servidor y QR del XML
+  firmado coincidan antes de enviar. Un rechazo es `TaxEnvironmentError` y en
+  los workers una falla final `environment_refused`, nunca un reenvío. El
+  ambiente de un emisor que emitió no cambia (`emitters.tax_environment_locked`,
+  `EmitterRepository.has_issued`). `X-Kila-Test-Outcome` sólo vale para
+  emisores `test`, en cualquier instalación.
 
 ## Esquemas XSD
 
@@ -375,7 +393,10 @@ reservado a administradores de la plataforma.
   en los ejemplos de `docs/examples` y en el certificado efímero.
 - Los tests de transporte usan dobles (sesiones y transportes falsos); nunca
   llegan al SIFEN, ni siquiera al ambiente de pruebas. La única excepción es el
-  chequeo de XSD activado con `CHECK_SCHEMA_UPDATES=1`.
+  chequeo de XSD activado con `CHECK_SCHEMA_UPDATES=1`. `tests/_fake_sifen.py`
+  reemplaza sólo la sesión HTTP y registra a qué servidor iba cada pedido; los
+  dobles del motor de emisión firman con `TEST_QR_FIELD`, porque el worker
+  rechaza un DE firmado sin el QR de su ambiente.
 - El certificado de test es efímero y lo crea `conftest.py`; `*.pfx` está en
   `.gitignore` y ningún certificado se commitea.
 - Los XML de `tests/golden/` se comparan con lo que genera la plataforma
@@ -498,6 +519,13 @@ Plataforma (hallazgos de auditoría pendientes):
 - Qué deben sumar los pagos y el alcance del redondeo a 50 Gs siguen NO
   DETERMINADOS por la SET (notas 9 y 10 de `docs/normativa/matriz.md`); la
   plataforma aplica la opción documentada allí.
+- RUC + DV siguen siendo únicos en la plataforma (ADR-0003): un RUC que ya
+  emitió como emisor `test` no puede tener un emisor de producción en la misma
+  instalación, y su ambiente quedó fijo (ADR-0006). Facturar de verdad con ese
+  RUC exige otra instalación.
+- Un documento o evento cuyo `sifen_environment` no coincide con su emisor
+  (sólo posible editando la base) se rechaza siempre con `environment_refused`;
+  no hay endpoint para corregirlo: se corrige la fila y se reintenta el job.
 - Un job cuyo worker muere durante la llamada al SIFEN queda `processing`
   (documento `submitting`) hasta que alguien lo reencola (la consola o
   `POST /v1/emitters/{emitter_id}/jobs/{job_id}/retry`, que también usa el

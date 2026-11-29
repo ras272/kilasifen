@@ -110,6 +110,17 @@ de esas plantillas apuntan a la red privada. La URL de PostgreSQL se arma con
 `postgresql+psycopg://` porque KilaSifen no reescribe el esquema y el único
 driver instalado es psycopg 3.
 
+**Ambiente SIFEN.** `KILA_SIFEN_SIFEN_ENVIRONMENT` dice hasta dónde llega la
+instalación (ADR-0006): con `test`, el único valor que admite staging, sólo
+atiende emisores de prueba; con `production` atiende emisores de prueba y de
+producción, y cada documento, evento y consulta va al ambiente de su emisor.
+`production` exige además `KILA_SIFEN_ENVIRONMENT=production` y
+`KILA_SIFEN_ENABLE_PRODUCTION=true`: las tres cambian juntas o la API no
+arranca. Ningún endpoint cambia la instalación. Al pasarla a producción los
+emisores existentes conservan su ambiente (uno de prueba sigue yendo a
+`sifen-test`) y los documentos y eventos el que registraron; un emisor real se
+da de alta nuevo con `tax_environment=production`.
+
 **Interruptores de emisión.** En el código
 `KILA_SIFEN_DOCUMENT_AUTO_ENQUEUE` y `KILA_SIFEN_DOCUMENT_PUBLISH_WEBHOOKS`
 valen `false` y la validación de staging no los exige:
