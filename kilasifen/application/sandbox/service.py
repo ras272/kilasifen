@@ -1,9 +1,20 @@
-"""Application policy for persisting deterministic sandbox directives."""
+"""Application policy for persisting deterministic sandbox directives.
+
+``X-Kila-Test-Outcome`` fakes what SIFEN answers without contacting it, so a
+directive is only honoured for an emitter of the SIFEN test environment, in
+any installation (ADR-0006). It is refused for a production emitter when it
+is attached and again every time it is read back, so a directive that reached
+the database by any other route never fakes a production outcome.
+"""
 
 from copy import deepcopy
 from typing import Any
 
 from kilasifen.domain.common.errors import UnprocessableEntityError
+from kilasifen.domain.emitters.environments import (
+    TEST_ENVIRONMENT,
+    TaxEnvironmentError,
+)
 from kilasifen.domain.sandbox import SandboxOutcome
 
 SANDBOX_DIRECTIVE_KEY = "sandbox"
@@ -11,17 +22,23 @@ _SANDBOX_DIRECTIVE_VERSION = 1
 
 
 class SandboxOutcomePolicy:
-    """Attach and resolve sandbox directives behind the strict test boundary."""
-
-    def __init__(self, runtime_environment: str):
-        self.runtime_environment = runtime_environment
+    """Attach and resolve sandbox directives, only for test emitters."""
 
     def apply(
         self,
         payload_snapshot: dict[str, Any] | None,
         requested_outcome: SandboxOutcome | None,
+        *,
+        tax_environment: str | None,
     ) -> dict[str, Any] | None:
-        """Return a copied snapshot with only a trusted sandbox directive."""
+        """Return a copied snapshot with only a trusted sandbox directive.
+
+        ``tax_environment`` is the environment of the document's emitter.
+
+        Raises:
+            TaxEnvironmentError: ``sandbox.test_emitter_required`` when an
+                outcome is requested for an emitter that is not of test.
+        """
 
         snapshot = deepcopy(payload_snapshot)
         if snapshot is not None:
@@ -29,7 +46,7 @@ class SandboxOutcomePolicy:
 
         if requested_outcome is None:
             return snapshot
-        self._require_test_runtime()
+        _require_test_emitter(tax_environment)
 
         snapshot = snapshot or {}
         snapshot[SANDBOX_DIRECTIVE_KEY] = {
@@ -38,8 +55,18 @@ class SandboxOutcomePolicy:
         }
         return snapshot
 
-    def resolve(self, payload_snapshot: dict[str, Any] | None) -> SandboxOutcome | None:
-        """Resolve a persisted directive, refusing it outside the test runtime."""
+    def resolve(
+        self,
+        payload_snapshot: dict[str, Any] | None,
+        *,
+        tax_environment: str | None,
+    ) -> SandboxOutcome | None:
+        """Resolve a persisted directive, refusing it outside a test emitter.
+
+        Raises:
+            TaxEnvironmentError: ``sandbox.test_emitter_required`` when the
+                snapshot carries a directive and the emitter is not of test.
+        """
 
         if not isinstance(payload_snapshot, dict):
             return None
@@ -47,7 +74,7 @@ class SandboxOutcomePolicy:
         if not isinstance(directive, dict):
             return None
 
-        self._require_test_runtime()
+        _require_test_emitter(tax_environment)
         if directive.get("version") != _SANDBOX_DIRECTIVE_VERSION:
             raise UnprocessableEntityError("sandbox.directive_version_unsupported")
         try:
@@ -55,9 +82,10 @@ class SandboxOutcomePolicy:
         except (KeyError, ValueError) as exc:
             raise UnprocessableEntityError("sandbox.outcome_invalid") from exc
 
-    def _require_test_runtime(self) -> None:
-        if self.runtime_environment != "test":
-            raise UnprocessableEntityError(
-                "sandbox.test_runtime_required",
-                details={"required_environment": "test"},
-            )
+
+def _require_test_emitter(tax_environment: str | None) -> None:
+    if tax_environment != TEST_ENVIRONMENT:
+        raise TaxEnvironmentError(
+            "sandbox.test_emitter_required",
+            details={"required_tax_environment": TEST_ENVIRONMENT},
+        )

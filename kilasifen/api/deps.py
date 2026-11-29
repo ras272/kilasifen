@@ -394,7 +394,7 @@ def get_document_service(
         queue=queue_adapter,
         database_url=settings.database_url,
         encryption_key=settings.encryption_key,
-        sandbox_policy=SandboxOutcomePolicy(settings.environment),
+        sandbox_policy=SandboxOutcomePolicy(),
         raw_payload_policy=require_signable_raw_payload,
         clock=clock,
         nominations=NominationLookup(SqlAlchemyEventRepository(session)),

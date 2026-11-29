@@ -4,11 +4,13 @@ from pathlib import Path
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
 from kilasifen.api.app import create_app
 from kilasifen.config import get_settings
 from kilasifen.infrastructure.db.base import Base
-from kilasifen.infrastructure.db.session import build_engine
+from kilasifen.infrastructure.db.models import EmitterModel
+from kilasifen.infrastructure.db.session import build_engine, session_scope
 from kilasifen.testing.database import managed_test_database_url
 from kilasifen.testing.fiscal_profiles import fictional_fiscal_profile_payload
 
@@ -149,13 +151,32 @@ def test_openapi_exposes_the_sandbox_header_as_a_closed_enum(
     }
 
 
-def test_api_rejects_sandbox_header_outside_test_before_creating_document(
+def _factura(description: str) -> dict:
+    return {
+        "factura": {
+            "cliente": {
+                "ruc": "80025298-5",
+                "razon_social": "CLIENTE FICTICIO SA",
+                "tipo_contribuyente": 2,
+            },
+            "items": [
+                {
+                    "descripcion": description,
+                    "cantidad": 1,
+                    "precio_unitario": 1000,
+                }
+            ],
+        }
+    }
+
+
+def test_a_test_emitter_gets_its_sandbox_outcome_in_any_installation(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     with managed_test_database_url(
         tmp_path=tmp_path,
-        name="sandbox-disabled",
+        name="sandbox-development",
     ) as database_url:
         monkeypatch.setenv("KILA_SIFEN_ENVIRONMENT", "development")
         monkeypatch.setenv("KILA_SIFEN_API_KEYS", f'["{API_KEY}"]')
@@ -167,49 +188,57 @@ def test_api_rejects_sandbox_header_outside_test_before_creating_document(
         get_settings.cache_clear()
         Base.metadata.create_all(build_engine(database_url))
 
-        with TestClient(create_app()) as restricted_client:
-            emitter = restricted_client.post(
+        with TestClient(create_app()) as development_client:
+            emitter = development_client.post(
                 "/v1/emitters",
                 headers={"X-API-Key": API_KEY},
                 json={
-                    "external_id": "restricted-emitter",
+                    "external_id": "development-emitter",
                     "ruc": "44444401",
                     "dv": "7",
-                    "legal_name": "KILASIFEN RESTRICTED",
+                    "legal_name": "KILASIFEN SANDBOX",
                     "tax_environment": "test",
+                    "fiscal_profile": fictional_fiscal_profile_payload(),
                 },
             )
             assert emitter.status_code == 201
-            restricted_emitter_id = emitter.json()["data"]["emitter"]["id"]
 
-            response = restricted_client.post(
-                f"/v1/emitters/{restricted_emitter_id}/documents/facturas",
-                headers={
-                    "X-API-Key": API_KEY,
-                    "X-Kila-Test-Outcome": "approved",
-                },
-                json={
-                    "factura": {
-                        "cliente": {
-                            "ruc": "80025298-5",
-                            "razon_social": "CLIENTE FICTICIO SA",
-                            "tipo_contribuyente": 2,
-                        },
-                        "items": [
-                            {
-                                "descripcion": "No debe persistirse",
-                                "cantidad": 1,
-                                "precio_unitario": 1000,
-                            }
-                        ],
-                    }
-                },
+            response = development_client.post(
+                f"/v1/emitters/{emitter.json()['data']['emitter']['id']}"
+                "/documents/facturas",
+                headers={"X-API-Key": API_KEY, "X-Kila-Test-Outcome": "approved"},
+                json=_factura("Servicio sandbox"),
             )
 
-            assert response.status_code == 422
-            assert response.json()["error"]["code"] == "sandbox.test_runtime_required"
-            listed = restricted_client.get(
-                f"/v1/emitters/{restricted_emitter_id}/documents",
-                headers={"X-API-Key": API_KEY},
-            )
-            assert listed.json()["data"]["pagination"]["count"] == 0
+    assert response.status_code == 201
+    snapshot = response.json()["data"]["document"]["payload_snapshot"]
+    assert snapshot["sandbox"] == {"version": 1, "outcome": "approved"}
+
+
+def test_api_rejects_sandbox_header_for_a_production_emitter_before_creating_document(
+    client: TestClient,
+    emitter_id: str,
+) -> None:
+    # A production emitter: the test installation could not have created it.
+    with session_scope(client.app.state.session_factory) as session:
+        session.execute(
+            update(EmitterModel)
+            .where(EmitterModel.id == emitter_id)
+            .values(tax_environment="production")
+        )
+
+    response = client.post(
+        f"/v1/emitters/{emitter_id}/documents/facturas",
+        headers={"X-API-Key": API_KEY, "X-Kila-Test-Outcome": "approved"},
+        json=_factura("No debe persistirse"),
+    )
+
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "sandbox.test_emitter_required"
+    assert error["details"] == {"required_tax_environment": "test"}
+    listed = client.get(
+        f"/v1/emitters/{emitter_id}/documents",
+        headers={"X-API-Key": API_KEY},
+    )
+    assert listed.json()["data"]["pagination"]["count"] == 0

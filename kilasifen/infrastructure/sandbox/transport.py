@@ -24,13 +24,15 @@ _OUTCOMES = {
 
 
 class DeterministicSandboxTransport:
-    """Produce one configured outcome without opening a network connection."""
+    """Produce one configured outcome without opening a network connection.
 
-    def __init__(self, *, runtime_environment: str, outcome: SandboxOutcome):
-        if runtime_environment != "test":
-            raise ValueError(
-                "deterministic sandbox transport requires environment=test"
-            )
+    Only for an emitter of the SIFEN test environment, in any installation
+    (ADR-0006): ``tax_environment`` is that emitter's.
+    """
+
+    def __init__(self, *, tax_environment: str, outcome: SandboxOutcome):
+        if tax_environment != "test":
+            raise ValueError("deterministic sandbox transport requires a test emitter")
         self.outcome = outcome
 
     def submit(

@@ -36,7 +36,7 @@ def test_sandbox_transport_forces_outcome_without_live_sifen(
         mapper=mapper,
         deployment_environment="test",
         transport=DeterministicSandboxTransport(
-            runtime_environment="test",
+            tax_environment="test",
             outcome=forced_outcome,
         ),
     )
@@ -77,7 +77,7 @@ def test_sandbox_transport_simulates_ambiguous_transport_failures(
     expected_message: str,
 ) -> None:
     transport = DeterministicSandboxTransport(
-        runtime_environment="test",
+        tax_environment="test",
         outcome=forced_outcome,
     )
 
@@ -90,20 +90,21 @@ def test_sandbox_transport_simulates_ambiguous_transport_failures(
         )
 
 
-@pytest.mark.parametrize("environment", ["development", "staging", "production"])
-def test_sandbox_transport_cannot_be_constructed_outside_test(
-    environment: str,
+@pytest.mark.parametrize("tax_environment", ["production", "staging", ""])
+def test_sandbox_transport_cannot_be_built_for_an_emitter_outside_test(
+    tax_environment: str,
 ) -> None:
-    with pytest.raises(ValueError, match="environment=test"):
+    # ADR-0006: the emitter decides, not the installation's runtime.
+    with pytest.raises(ValueError, match="test emitter"):
         DeterministicSandboxTransport(
-            runtime_environment=environment,
+            tax_environment=tax_environment,
             outcome=SandboxOutcome.APPROVED,
         )
 
 
 def test_sandbox_transport_refuses_production_emitter() -> None:
     transport = DeterministicSandboxTransport(
-        runtime_environment="test",
+        tax_environment="test",
         outcome=SandboxOutcome.APPROVED,
     )
 

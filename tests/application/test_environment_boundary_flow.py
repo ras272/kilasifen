@@ -410,3 +410,59 @@ def test_a_test_signed_document_never_travels_to_production(
     document, _ = _load(database, "t")
     assert document.internal_status == "failed"
     assert "consultas-test/qr?" in document.signed_xml
+
+
+# --- The sandbox follows the emitter ----------------------------------------
+
+
+def _with_directive(database: str, name: str, outcome: str) -> None:
+    """Store a sandbox directive on the document, bypassing the API."""
+
+    with session_scope(build_session_factory(build_engine(database))) as session:
+        documents = SqlAlchemyDocumentRepository(session)
+        document = documents.get(f"doc-{name}")
+        snapshot = {
+            **document.payload_snapshot,
+            "sandbox": {"version": 1, "outcome": outcome},
+        }
+        documents.save(replace(document, payload_snapshot=snapshot))
+
+
+def test_a_stored_directive_of_a_production_emitter_is_refused_when_resolved(
+    monkeypatch, database: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, _PRODUCTION_EMITTER)
+    job_id = _seed_document(
+        database, emitter_id="emitter-production", name="faked", number=1
+    )
+    _with_directive(database, "faked", "approved")
+
+    with fake_sifen(monkeypatch) as sifen:
+        result = _run(database, job_id)
+
+    document, job = _load(database, "faked")
+    assert sifen.calls == []
+    assert result["document_status"] == "failed"
+    assert document.sifen_response_raw is None
+    assert job.error_snapshot["category"] == "environment_refused"
+    assert job.error_snapshot["code"] == "sandbox.test_emitter_required"
+
+
+def test_a_test_emitter_gets_its_sandbox_outcome_in_a_production_installation(
+    monkeypatch, database: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, _TEST_EMITTER)
+    job_id = _seed_document(
+        database, emitter_id="emitter-test", name="sandbox", number=1
+    )
+    _with_directive(database, "sandbox", "approved")
+
+    with fake_sifen(monkeypatch) as sifen:
+        result = _run(database, job_id)
+
+    document, _ = _load(database, "sandbox")
+    assert sifen.calls == []
+    assert result["document_status"] == "approved"
+    assert "<sandboxSifenResponse" in document.sifen_response_raw

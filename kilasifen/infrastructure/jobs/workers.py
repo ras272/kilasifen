@@ -301,7 +301,7 @@ def _claim_document_attempt(
         certificate_password = runtime.certificate_store.decrypt_text(
             certificate.encrypted_password
         )
-        emission_engine, query_gateway = _document_gateways(runtime, document)
+        emission_engine, query_gateway = _document_gateways(runtime, document, route)
 
         if action is AttemptAction.PREPARE:
             try:
@@ -583,16 +583,24 @@ def _persist_document_attempt(
 def _document_gateways(
     runtime: _DocumentRuntime,
     document: Document,
+    route: SifenRoute,
 ) -> tuple[DocumentEmissionEngine, SifenQueryGateway]:
+    """Gateways of one attempt; a sandbox directive only for a test emitter.
+
+    Raises:
+        TaxEnvironmentError: ``sandbox.test_emitter_required`` when the
+            document carries a sandbox directive and its route is not test.
+    """
+
     settings = runtime.settings
-    sandbox_outcome = SandboxOutcomePolicy(settings.environment).resolve(
-        document.payload_snapshot
+    sandbox_outcome = SandboxOutcomePolicy().resolve(
+        document.payload_snapshot, tax_environment=route.tax_environment
     )
     query_gateway = runtime.query_gateway
     if query_gateway is None:
         query_gateway = (
             DeterministicSandboxQueryGateway(
-                runtime_environment=settings.environment,
+                tax_environment=route.tax_environment,
                 outcome=sandbox_outcome,
             )
             if sandbox_outcome is not None
@@ -604,7 +612,7 @@ def _document_gateways(
     if emission_engine is None:
         sandbox_transport = (
             DeterministicSandboxTransport(
-                runtime_environment=settings.environment,
+                tax_environment=route.tax_environment,
                 outcome=sandbox_outcome,
             )
             if sandbox_outcome is not None

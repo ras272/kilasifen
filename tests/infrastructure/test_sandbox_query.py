@@ -10,7 +10,7 @@ class _Emitter:
 
 def test_accepted_response_lost_is_found_during_cdc_reconciliation() -> None:
     gateway = DeterministicSandboxQueryGateway(
-        runtime_environment="test",
+        tax_environment="test",
         outcome=SandboxOutcome.ACCEPTED_BUT_RESPONSE_LOST,
     )
 
@@ -29,7 +29,7 @@ def test_accepted_response_lost_is_found_during_cdc_reconciliation() -> None:
 
 def test_transport_timeout_remains_ambiguous_during_cdc_reconciliation() -> None:
     gateway = DeterministicSandboxQueryGateway(
-        runtime_environment="test",
+        tax_environment="test",
         outcome=SandboxOutcome.TRANSPORT_TIMEOUT,
     )
 
@@ -45,18 +45,21 @@ def test_transport_timeout_remains_ambiguous_during_cdc_reconciliation() -> None
     assert result.content_xml is None
 
 
-@pytest.mark.parametrize("environment", ["development", "staging", "production"])
-def test_sandbox_query_cannot_be_constructed_outside_test(environment: str) -> None:
-    with pytest.raises(ValueError, match="environment=test"):
+@pytest.mark.parametrize("tax_environment", ["production", "staging", ""])
+def test_sandbox_query_cannot_be_built_for_an_emitter_outside_test(
+    tax_environment: str,
+) -> None:
+    # ADR-0006: the emitter decides, not the installation's runtime.
+    with pytest.raises(ValueError, match="test emitter"):
         DeterministicSandboxQueryGateway(
-            runtime_environment=environment,
+            tax_environment=tax_environment,
             outcome=SandboxOutcome.ACCEPTED_BUT_RESPONSE_LOST,
         )
 
 
 def test_sandbox_query_refuses_production_emitter() -> None:
     gateway = DeterministicSandboxQueryGateway(
-        runtime_environment="test",
+        tax_environment="test",
         outcome=SandboxOutcome.ACCEPTED_BUT_RESPONSE_LOST,
     )
     production_emitter = _Emitter()

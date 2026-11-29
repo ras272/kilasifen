@@ -88,7 +88,7 @@ class DocumentService:
         self.queue = queue
         self.database_url = database_url
         self.encryption_key = encryption_key
-        self.sandbox_policy = sandbox_policy or SandboxOutcomePolicy("development")
+        self.sandbox_policy = sandbox_policy or SandboxOutcomePolicy()
         self.raw_payload_policy = raw_payload_policy
         self.clock = clock
         self.nominations = nominations
@@ -154,13 +154,14 @@ class DocumentService:
         sandbox_outcome: SandboxOutcome | None,
         new_payload_policy: RawDocumentPayloadPolicy | None = None,
     ) -> tuple[Document, Job, bool]:
+        require_active_emitter(self.emitter_repository, emitter_id)
+        sifen_environment = self._emitter_environment(emitter_id)
+        # Only a test emitter may ask for a sandbox outcome (ADR-0006).
         payload_snapshot = self.sandbox_policy.apply(
             payload_snapshot,
             sandbox_outcome,
+            tax_environment=sifen_environment,
         )
-
-        require_active_emitter(self.emitter_repository, emitter_id)
-        sifen_environment = self._emitter_environment(emitter_id)
 
         if idempotency_key:
             existing = self.document_repository.get_by_idempotency_key(
