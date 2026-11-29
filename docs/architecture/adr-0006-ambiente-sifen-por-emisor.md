@@ -161,8 +161,13 @@ simulador nunca abre una conexión.
 - El XML firmado lleva el QR de su ambiente: el worker comprueba, antes de
   guardar el pedido que va a viajar, que `dCarQR` empiece con la dirección de
   consulta del ambiente del documento (`consultas-test` o `consultas`,
-  `engine.sdk.fiscal.QR_BASE_URLS`). Ataja un DE firmado para un ambiente que
-  intenta viajar a otro, también en un reenvío del mismo DE firmado.
+  `engine.sdk.fiscal.QR_BASE_URLS`); si no, `sifen.environment_qr_mismatch`.
+  Ataja un DE firmado para un ambiente que intenta viajar a otro, también en
+  un reenvío del mismo DE firmado, aunque el registro y el emisor se hayan
+  reescrito a mano.
+- El KuDE imprime el ambiente que registró el documento y rechaza uno
+  desconocido (`documents.kude.environment_unknown`) en lugar de rotularlo
+  como producción.
 - El nombre del emisor de un DE de producción no puede ser el literal de
   pruebas del MT (1263): lo rechaza el builder al armarlo
   (`documents.emisor.test_name_in_production`). Como el QR ya delata el
@@ -182,6 +187,8 @@ simulador nunca abre una conexión.
 | Registro del documento y del evento | `application/documents/service.py` `_create_document`; `application/events/service.py` `_create_and_submit_event`; `infrastructure/db/repositories/sifen_environment.py`; migración `20261129_18` |
 | Control del worker antes de enviar | `infrastructure/jobs/workers.py` `_claim_document_attempt` (documento, emisor, servidor, QR y directiva del sandbox); `infrastructure/jobs/document_attempts.py` `EnvironmentRefused` |
 | Sandbox | `application/sandbox/service.py` `SandboxOutcomePolicy.apply` y `resolve`; `infrastructure/sandbox/transport.py` e `infrastructure/sandbox/query.py` |
+| QR del XML firmado | `infrastructure/sifen/routing.py` `SifenRoute.require_signed_for_this_environment`, llamado desde `_claim_document_attempt` |
+| KuDE | `infrastructure/kude/data_extractor.py` `_kude_environment` |
 
 ## Cómo pasa una instalación a producción
 
@@ -226,8 +233,12 @@ conjunto permitido: sus envíos y consultas se rechazan antes de la red
   `emitters.tax_environment_mismatch` pasa a ser una lista; aparecen
   `emitters.tax_environment_locked`, `sifen.environment_unknown`,
   `sifen.environment_not_allowed`, `sifen.environment_mismatch`,
-  `sifen.environment_host_mismatch` y `sandbox.test_emitter_required`, que
-  reemplaza a `sandbox.test_runtime_required`; documentos y eventos exponen
+  `sifen.environment_host_mismatch`, `sifen.environment_qr_mismatch` y
+  `sandbox.test_emitter_required`, que reemplaza a
+  `sandbox.test_runtime_required`; documentos y eventos exponen
   `sifen_environment`. `GET` de un emisor sigue devolviendo `tax_environment`.
+  Los gateways rechazan con `TaxEnvironmentError`
+  (`domain/emitters/environments.py`, un `422`) en lugar de
+  `SifenValidationError`.
 - Un documento o evento cuyo registro no coincide con su emisor no se envía
   nunca: hay que corregir los datos a mano y reintentar el job.
