@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.engine.sdk.errors import (
     SifenUnexpectedResponseError,
-    SifenValidationError,
 )
 from kilasifen.infrastructure.sifen import event as event_module
 from kilasifen.infrastructure.sifen.event import (
@@ -217,13 +217,15 @@ def test_prepare_event_refuses_an_emitter_from_another_environment(
 ) -> None:
     gateway = _gateway_without_signature_check(monkeypatch, [])
 
-    with pytest.raises(SifenValidationError, match="tax environment"):
+    with pytest.raises(TaxEnvironmentError) as refused:
         gateway.prepare_event(
             event=_event({"event_xml": _GROUP_XML}),
             emitter=SimpleNamespace(tax_environment="production"),
             certificate_bytes=b"certificate",
             certificate_password="password",
         )
+
+    assert refused.value.code == "sifen.environment_not_allowed"
 
 
 def test_submit_prepared_sends_the_stored_request_unchanged(monkeypatch) -> None:

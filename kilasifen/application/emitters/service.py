@@ -16,13 +16,19 @@ from kilasifen.domain.common.errors import (
     NotFoundError,
     UnprocessableEntityError,
 )
+from kilasifen.domain.emitters.environments import allowed_tax_environments
 from kilasifen.domain.emitters.fiscal_profile import EmitterFiscalProfile
 from kilasifen.domain.emitters.models import Emitter, EmitterSummary
 from kilasifen.repositories.emitters import EmitterRepository
 
 
 class EmitterService:
-    """Use cases for emitter management."""
+    """Use cases for emitter management.
+
+    ``deployment_tax_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``, how far
+    the installation reaches: an emitter's environment must be one it allows
+    (ADR-0006).
+    """
 
     def __init__(
         self,
@@ -31,6 +37,9 @@ class EmitterService:
     ):
         self.repository = repository
         self.deployment_tax_environment = deployment_tax_environment
+        self.allowed_tax_environments = allowed_tax_environments(
+            deployment_tax_environment
+        )
 
     def create_emitter(
         self,
@@ -156,10 +165,10 @@ class EmitterService:
         return result
 
     def _validate_tax_environment(self, tax_environment: str) -> None:
-        if tax_environment != self.deployment_tax_environment:
+        if tax_environment not in self.allowed_tax_environments:
             raise UnprocessableEntityError(
                 "emitters.tax_environment_mismatch",
-                details={"allowed": self.deployment_tax_environment},
+                details={"allowed": sorted(self.allowed_tax_environments)},
             )
 
     def deactivate_emitter(self, emitter_id: str) -> EmitterSummary:

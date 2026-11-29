@@ -18,6 +18,7 @@ from kilasifen.application.events.attempts import (
     DeferredEventJob,
     EventAttempt,
     EventAttemptResult,
+    EventEnvironmentRefused,
     EventPreparationRefused,
     FinishedEventJob,
     in_flight_until,
@@ -37,6 +38,7 @@ from kilasifen.domain.common.fiscal_states import (
 from kilasifen.domain.common.paraguay_time import paraguay_now
 from kilasifen.domain.documents.models import Document
 from kilasifen.domain.documents.receiver import ReceiverRuleError
+from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.domain.events.inutilization import (
     ACTIVE_JOB_STATUSES,
     inutilization_deadline,
@@ -581,9 +583,9 @@ class EventService:
                 certificate_bytes=certificate_bytes,
                 certificate_password=certificate_password,
             )
-        except SifenValidationError as exc:
-            updated_event, updated_job, protocol = EventPreparationRefused(
-                str(exc)
+        except (TaxEnvironmentError, SifenValidationError) as exc:
+            updated_event, updated_job, protocol = _preparation_refused(
+                exc, may_be_registered=after_uncertain_attempt
             ).apply(event, job)
             return FinishedEventJob(
                 self._save_attempt(
@@ -872,8 +874,10 @@ class EventService:
                 certificate_bytes=certificate_bytes,
                 certificate_password=certificate_password,
             )
-        except SifenValidationError as exc:
-            return EventPreparationRefused(str(exc)).apply(event, job)
+        except (TaxEnvironmentError, SifenValidationError) as exc:
+            return _preparation_refused(exc, may_be_registered=False).apply(
+                event, job
+            )
         attempt = EventAttempt(
             job_id=job.id,
             event_id=event.id,
@@ -1223,6 +1227,23 @@ class EventService:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _preparation_refused(
+    error: TaxEnvironmentError | SifenValidationError, *, may_be_registered: bool
+) -> EventEnvironmentRefused | EventPreparationRefused:
+    """Result of an event that could not be prepared; nothing was sent.
+
+    A refused SIFEN environment (ADR-0006) is told apart from an event that
+    cannot be wrapped or verified, so an event SIFEN may already hold is left
+    for an operator instead of failing.
+    """
+
+    if isinstance(error, TaxEnvironmentError):
+        return EventEnvironmentRefused.from_error(
+            error, may_be_registered=may_be_registered
+        )
+    return EventPreparationRefused(str(error))
 
 
 def _event_job_is_finished(event: Event, job: Job) -> bool:

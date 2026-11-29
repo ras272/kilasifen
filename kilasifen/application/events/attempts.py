@@ -47,6 +47,7 @@ from kilasifen.domain.common.sifen_results import (
     INUTILIZATION_OVERLAP_CODE,
     NOMINATION_DUPLICATE_CODE,
 )
+from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.domain.events.models import Event
 from kilasifen.domain.events.nomination import (
@@ -94,6 +95,11 @@ CANCEL_EVENT_TYPE = "cancel_document"
 INUTILIZATION_EVENT_TYPE = "inutilize_numbers"
 # Defined with its rules in the domain; re-exported next to the others.
 NOMINATION_EVENT_TYPE = DOMAIN_NOMINATION_EVENT_TYPE
+
+_ENVIRONMENT_REFUSED_MESSAGE = (
+    "the SIFEN environment of this event was refused before anything was sent "
+    "(see code and details); correct the data before an operator retry"
+)
 
 #: How long an attempt may still be waiting on SIFEN after its request was
 #: stored. Every SIFEN call runs inside an RQ job, which RQ stops after 180 s
@@ -437,6 +443,68 @@ class EventPreparationRefused:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class EventEnvironmentRefused:
+    """The SIFEN environment of the attempt was refused; nothing was sent.
+
+    The environment was unknown, outside what the installation allows, did
+    not agree with the event's record or did not resolve to its official
+    host (ADR-0006). The refusal is final and never leads to a resend: an
+    event that SIFEN may already hold is left for an operator
+    (``reconciliation_required``), any other fails.
+    """
+
+    code: str
+    details: dict | None = None
+    may_be_registered: bool = False
+    answer: EventSubmissionOutcome | None = None
+
+    @classmethod
+    def from_error(
+        cls,
+        error: TaxEnvironmentError,
+        *,
+        may_be_registered: bool,
+        answer: EventSubmissionOutcome | None = None,
+    ) -> EventEnvironmentRefused:
+        return cls(
+            code=error.code,
+            details=error.details,
+            may_be_registered=may_be_registered,
+            answer=answer,
+        )
+
+    def apply(self, event: Event, job: Job) -> tuple[Event, Job, str | None]:
+        updated_event = replace(
+            event,
+            status=(
+                EVENT_RECONCILIATION_REQUIRED_STATUS
+                if self.may_be_registered
+                else "failed"
+            ),
+            sifen_result_message=_ENVIRONMENT_REFUSED_MESSAGE,
+            updated_at=_now(),
+        )
+        if self.answer is not None:
+            updated_event = replace(
+                updated_event,
+                sifen_response_raw=self.answer.response_raw,
+                sifen_result_code=self.answer.result_code,
+            )
+        updated_job = replace(
+            job,
+            status="failed",
+            error_snapshot={
+                "category": "environment_refused",
+                "code": self.code,
+                "message": _ENVIRONMENT_REFUSED_MESSAGE,
+                "details": self.details,
+            },
+            updated_at=_now(),
+        )
+        return updated_event, updated_job, None
+
+
 def run_event_attempt(
     gateway: EventSubmissionGateway,
     query_gateway: SifenQueryGateway | None,
@@ -493,6 +561,12 @@ def send_event_attempt(
             certificate_bytes=attempt.certificate_bytes,
             certificate_password=attempt.certificate_password,
         )
+    except TaxEnvironmentError as exc:
+        # Raised before the request left: final, never a resend (ADR-0006).
+        _log_environment_refused(attempt, exc)
+        return EventEnvironmentRefused.from_error(
+            exc, may_be_registered=attempt.after_uncertain_attempt
+        )
     except Exception as exc:  # every failure is recorded by the second transaction
         message = describe_submission_failure(exc)
         never_left = request_never_left(exc)
@@ -541,6 +615,11 @@ def _registered_event(
             certificate_bytes=attempt.certificate_bytes,
             certificate_password=attempt.certificate_password,
             cdc=cdc,
+        )
+    except TaxEnvironmentError as exc:
+        _log_environment_refused(attempt, exc)
+        return EventEnvironmentRefused.from_error(
+            exc, may_be_registered=True, answer=answer
         )
     except Exception as exc:  # recorded by the second transaction
         logger.warning(
@@ -601,6 +680,21 @@ def _registered_event(
         message=f"the CDC query answered {query.result_code}; it is tried again",
         query=query,
         answer=answer,
+    )
+
+
+def _log_environment_refused(
+    attempt: EventAttempt, error: TaxEnvironmentError
+) -> None:
+    logger.error(
+        "events.environment_refused",
+        extra={
+            "job_id": attempt.job_id,
+            "event_id": attempt.event_id,
+            "attempt": attempt.attempt_number,
+            "code": error.code,
+            "details": error.details,
+        },
     )
 
 

@@ -27,6 +27,10 @@ from kilasifen.application.webhooks.service import WebhookService
 from kilasifen.config import Settings, get_settings
 from kilasifen.domain.common.errors import NotFoundError, ServiceUnavailableError
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.emitters.environments import (
+    TaxEnvironmentError,
+    allowed_tax_environments,
+)
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.domain.jobs.models import Job
 from kilasifen.domain.stampings.models import Stamping
@@ -68,6 +72,7 @@ from kilasifen.infrastructure.db.session import (
 from kilasifen.infrastructure.jobs.document_attempts import (
     AttemptAction,
     AttemptResult,
+    EnvironmentRefused,
     OutcomeUnknown,
     PreparationRefused,
     Reconciled,
@@ -101,6 +106,7 @@ from kilasifen.infrastructure.sifen.query import (
     KilaSifenQueryGateway,
     SifenQueryGateway,
 )
+from kilasifen.infrastructure.sifen.routing import SifenRoute, allowed_route
 from kilasifen.infrastructure.webhooks.deliverer import WebhookDeliverer
 from kilasifen.infrastructure.webhooks.publisher import SavepointWebhookPublisher
 from kilasifen.infrastructure.webhooks.security import WebhookUrlPolicy
@@ -284,6 +290,21 @@ def _claim_document_attempt(
         extra=_document_log_fields(job, document),
     )
 
+    action = select_action(document)
+    try:
+        _document_route(runtime, emitter, action)
+    except TaxEnvironmentError as exc:
+        return _DocumentJobFinished(
+            _refuse_environment(
+                session,
+                document,
+                job,
+                error=exc,
+                action=action,
+                publish_status=publish_status,
+            )
+        )
+
     certificate_bytes = runtime.certificate_store.decrypt_bytes(
         certificate.encrypted_p12
     )
@@ -292,7 +313,6 @@ def _claim_document_attempt(
     )
     emission_engine, query_gateway = _document_gateways(runtime, document)
 
-    action = select_action(document)
     if action is AttemptAction.PREPARE:
         try:
             stamping = _stamping_for_emission(session, document, runtime)
@@ -302,6 +322,17 @@ def _claim_document_attempt(
                 certificate_bytes=certificate_bytes,
                 certificate_password=certificate_password,
                 stamping=stamping,
+            )
+        except TaxEnvironmentError as exc:
+            return _DocumentJobFinished(
+                _refuse_environment(
+                    session,
+                    document,
+                    job,
+                    error=exc,
+                    action=action,
+                    publish_status=publish_status,
+                )
             )
         except SifenValidationError as exc:
             recorded = conclude_attempt(
@@ -340,6 +371,58 @@ def _claim_document_attempt(
         emission_engine=emission_engine,
         query_gateway=query_gateway,
     )
+
+
+def _document_route(
+    runtime: _DocumentRuntime,
+    emitter: Emitter,
+    action: AttemptAction,
+) -> SifenRoute:
+    """Route of this attempt, checked before anything can be sent (ADR-0006).
+
+    The emitter's environment must be one the installation allows and its
+    address the official host of that environment.
+
+    Raises:
+        TaxEnvironmentError: if any of it fails.
+    """
+
+    route = allowed_route(
+        emitter.tax_environment,
+        allowed=allowed_tax_environments(runtime.settings.sifen_environment),
+    )
+    route.endpoint("cons_de" if action is AttemptAction.RECONCILE else "recep_de")
+    return route
+
+
+def _refuse_environment(
+    session: Session,
+    document: Document,
+    job: Job,
+    *,
+    error: TaxEnvironmentError,
+    action: AttemptAction,
+    publish_status: _StatusPublisher,
+) -> dict[str, str]:
+    """Record a refused environment as a final failure; nothing was sent."""
+
+    logger.error(
+        "worker.document_job.environment_refused",
+        extra={
+            **_document_log_fields(job, document),
+            "code": error.code,
+            "details": error.details,
+        },
+    )
+    recorded = conclude_attempt(
+        document,
+        job,
+        attempt_number=job.attempts,
+        result=EnvironmentRefused.from_error(
+            error, may_be_at_sifen=action is AttemptAction.RECONCILE
+        ),
+    )
+    return _persist_document_attempt(session, recorded, publish_status)
 
 
 def _stamping_for_emission(
@@ -397,6 +480,10 @@ def _submit_document_request(claim: _ClaimedDocumentAttempt) -> AttemptResult:
         )
     except SifenRejectionError as exc:
         return SifenRejected(code=exc.code, message=exc.message)
+    except TaxEnvironmentError as exc:
+        # Raised before the request left: final, never a resend (ADR-0006).
+        _log_environment_refused(claim, exc)
+        return EnvironmentRefused.from_error(exc, may_be_at_sifen=False)
     except Exception as exc:  # every failure is recorded by the second transaction
         message = describe_submission_failure(exc)
         if request_never_left(exc):
@@ -417,6 +504,9 @@ def _query_document_by_cdc(claim: _ClaimedDocumentAttempt) -> AttemptResult:
             certificate_password=claim.certificate_password,
             cdc=claim.cdc,
         )
+    except TaxEnvironmentError as exc:
+        _log_environment_refused(claim, exc)
+        return EnvironmentRefused.from_error(exc, may_be_at_sifen=True)
     except SifenValidationError as exc:
         return ReconciliationRefused(str(exc))
     except Exception as exc:  # every failure is recorded by the second transaction
@@ -565,6 +655,21 @@ def _log_sifen_failure(
             "error_type": type(exc).__name__,
         },
         exc_info=not isinstance(exc, SifenError),
+    )
+
+
+def _log_environment_refused(
+    claim: _ClaimedDocumentAttempt, error: TaxEnvironmentError
+) -> None:
+    logger.error(
+        "worker.document_job.environment_refused",
+        extra={
+            "job_id": claim.job_id,
+            "document_id": claim.document_id,
+            "attempt": claim.attempt_number,
+            "code": error.code,
+            "details": error.details,
+        },
     )
 
 

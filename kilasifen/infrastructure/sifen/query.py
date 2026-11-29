@@ -34,8 +34,9 @@ from kilasifen.domain.common.sifen_results import (
     QUERY_NOT_FOUND_OR_NOT_APPROVED_CODE,
     is_retryable_rejection,
 )
+from kilasifen.domain.emitters.environments import allowed_tax_environments
 from kilasifen.domain.emitters.models import Emitter
-from kilasifen.engine import PRODUCCION, TEST, ConsultaSIFEN
+from kilasifen.engine import ConsultaSIFEN
 from kilasifen.engine.de.bindings.v150.ws_si_cons_de_v141 import (
     REnviConsDeRequest,
     REnviConsDeResponse,
@@ -44,10 +45,7 @@ from kilasifen.engine.de.bindings.v150.ws_si_cons_ruc_v141 import (
     REnviConsRuc,
     RResEnviConsRuc,
 )
-from kilasifen.engine.sdk.errors import (
-    SifenUnexpectedResponseError,
-    SifenValidationError,
-)
+from kilasifen.engine.sdk.errors import SifenUnexpectedResponseError
 from kilasifen.engine.sdk.fiscal import calculate_mod11_dv
 from kilasifen.engine.transmision.consulta import _es_cdc_valido
 from kilasifen.infrastructure.sifen.de_facts import parse_sifen_datetime
@@ -55,6 +53,7 @@ from kilasifen.infrastructure.sifen.responses import (
     DocumentContainer,
     read_document_container,
 )
+from kilasifen.infrastructure.sifen.routing import allowed_route
 
 #: ``DocumentQueryOutcome.status`` values.
 QUERY_FOUND = "found"
@@ -125,7 +124,12 @@ class DocumentQueryOutcome:
 
 
 class SifenQueryGateway(Protocol):
-    """Contract for read-side SIFEN queries."""
+    """Contract for read-side SIFEN queries.
+
+    Both queries reach the environment of ``emitter``, whose certificate they
+    use; a :class:`~kilasifen.domain.emitters.environments.TaxEnvironmentError`
+    is raised before anything is sent when it is not allowed (ADR-0006).
+    """
 
     def query_ruc(
         self,
@@ -149,7 +153,12 @@ class SifenQueryGateway(Protocol):
 
 
 class KilaSifenQueryGateway:
-    """Concrete query gateway backed by kilasifen.engine transport."""
+    """Concrete query gateway backed by kilasifen.engine transport.
+
+    ``deployment_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``, how far
+    the installation reaches; each query goes to the environment of its
+    emitter when that environment is allowed (ADR-0006).
+    """
 
     def __init__(
         self,
@@ -158,6 +167,7 @@ class KilaSifenQueryGateway:
         sleep: Callable[[float], None] = time.sleep,
     ):
         self.deployment_environment = deployment_environment
+        self.allowed_environments = allowed_tax_environments(deployment_environment)
         self.sleep = sleep
         self.serializer = XmlSerializer(
             config=SerializerConfig(xml_declaration=True, encoding="UTF-8")
@@ -219,6 +229,7 @@ class KilaSifenQueryGateway:
                     emitter=emitter,
                     certificate_bytes=certificate_bytes,
                     certificate_password=certificate_password,
+                    service="cons_ruc",
                     operation=lambda consulta: consulta.consultar_ruc(ruc),
                 )
             except SifenUnexpectedResponseError as exc:
@@ -250,6 +261,7 @@ class KilaSifenQueryGateway:
             emitter=emitter,
             certificate_bytes=certificate_bytes,
             certificate_password=certificate_password,
+            service="cons_de",
             operation=send,
         )
         status = _document_query_status(response.dCodRes)
@@ -273,15 +285,15 @@ class KilaSifenQueryGateway:
         emitter: Emitter,
         certificate_bytes: bytes,
         certificate_password: str,
+        service: str,
         operation,
     ):
-        if emitter.tax_environment != self.deployment_environment:
-            raise SifenValidationError(
-                "Emitter tax environment does not match this deployment"
-            )
-        ambiente = TEST if emitter.tax_environment == "test" else PRODUCCION
+        route = allowed_route(
+            emitter.tax_environment, allowed=self.allowed_environments
+        )
+        route.endpoint(service)
         with ConsultaSIFEN(
-            ambiente=ambiente,
+            ambiente=route.ambiente,
             pkcs12_data=certificate_bytes,
             pkcs12_password=certificate_password,
         ) as consulta:

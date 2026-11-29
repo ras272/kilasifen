@@ -30,9 +30,10 @@ from kilasifen.domain.common.paraguay_time import paraguay_now, to_paraguay_wall
 from kilasifen.domain.common.sifen_results import classify_reception
 from kilasifen.domain.documents.fiscal_dates import transmission_warnings
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.emitters.environments import allowed_tax_environments
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.domain.stampings.models import Stamping
-from kilasifen.engine import PRODUCCION, TEST, TransmisionDE, sign_xml
+from kilasifen.engine import TransmisionDE, sign_xml
 from kilasifen.engine.sdk.errors import SifenValidationError
 from kilasifen.engine.transmision.base import _generate_id
 from kilasifen.engine.transmision.de import _build_enviar_de_request_xml
@@ -42,6 +43,7 @@ from kilasifen.infrastructure.sifen.responses import (
     SifenMessage,
     read_reception_answer,
 )
+from kilasifen.infrastructure.sifen.routing import allowed_route, sifen_route
 from kilasifen.infrastructure.sifen.signing_checks import assert_ready_to_sign
 
 logger = logging.getLogger(__name__)
@@ -92,6 +94,8 @@ class DocumentEmissionEngine(Protocol):
 
         Raises:
             SifenValidationError: if the document cannot be emitted as is.
+            TaxEnvironmentError: if the emitter's environment is unknown or
+                not allowed by the installation (ADR-0006).
         """
 
     def wrap_signed_document(self, *, signed_xml: str) -> str:
@@ -111,7 +115,8 @@ class DocumentEmissionEngine(Protocol):
     ) -> SubmissionOutcome:
         """Send a prepared ``rEnviDe`` unchanged and normalize the answer.
 
-        Any exception other than
+        A :class:`~kilasifen.domain.emitters.environments.TaxEnvironmentError`
+        is raised before anything is sent. Any other exception than
         :class:`~kilasifen.engine.sdk.errors.SifenRequestNotSentError` leaves
         the outcome unknown: SIFEN may have processed the request.
         """
@@ -142,11 +147,12 @@ class KilaSifenDocumentTransport:
         certificate_bytes: bytes,
         certificate_password: str,
     ) -> SubmissionOutcome:
-        ambiente = TEST if tax_environment == "test" else PRODUCCION
+        route = sifen_route(tax_environment)
+        route.endpoint("recep_de")
         # The request travels byte for byte as persisted (same dId, same
         # signature). Only failures that prove nothing left are retried here.
         with TransmisionDE(
-            ambiente=ambiente,
+            ambiente=route.ambiente,
             pkcs12_data=certificate_bytes,
             pkcs12_password=certificate_password,
             max_retries=0,
@@ -156,7 +162,12 @@ class KilaSifenDocumentTransport:
 
 
 class KilaSifenEmissionEngine:
-    """Concrete emission engine backed by kilasifen.engine transport and signing."""
+    """Concrete emission engine backed by kilasifen.engine transport and signing.
+
+    ``deployment_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``, how far
+    the installation reaches; each document travels to the environment of
+    its emitter when that environment is allowed (ADR-0006).
+    """
 
     def __init__(
         self,
@@ -172,6 +183,7 @@ class KilaSifenEmissionEngine:
         )
         self.clock = clock
         self.deployment_environment = deployment_environment
+        self.allowed_environments = allowed_tax_environments(deployment_environment)
         self.transport = transport or KilaSifenDocumentTransport()
 
     def prepare_document(
@@ -183,7 +195,7 @@ class KilaSifenEmissionEngine:
         certificate_password: str,
         stamping: Stamping,
     ) -> PreparedSubmission:
-        _require_deployment_environment(emitter, self.deployment_environment)
+        allowed_route(emitter.tax_environment, allowed=self.allowed_environments)
         now = self.clock()
         # dFecFirma is the real signing time (MT v150 A004; RG 23/2019 Art. 13):
         # the typed builder writes it right before the signature below.
@@ -247,9 +259,12 @@ class KilaSifenEmissionEngine:
         certificate_bytes: bytes,
         certificate_password: str,
     ) -> SubmissionOutcome:
+        route = allowed_route(
+            emitter.tax_environment, allowed=self.allowed_environments
+        )
         return self.transport.submit(
             request_xml=request_xml,
-            tax_environment=emitter.tax_environment,
+            tax_environment=route.tax_environment,
             certificate_bytes=certificate_bytes,
             certificate_password=certificate_password,
         )
@@ -291,11 +306,4 @@ def _log_extemporaneous_transmission(
         logger.warning(
             "documents.transmission.extemporaneous",
             extra={"document_id": document.id, "fiscal_warnings": warnings},
-        )
-
-
-def _require_deployment_environment(emitter: Emitter, expected: str) -> None:
-    if emitter.tax_environment != expected:
-        raise SifenValidationError(
-            "Emitter tax environment does not match this deployment"
         )

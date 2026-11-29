@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
+from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.engine.sdk.errors import (
     SifenUnexpectedResponseError,
     SifenValidationError,
@@ -228,8 +229,10 @@ def test_prepare_refuses_a_document_without_cdc() -> None:
 def test_prepare_refuses_an_emitter_from_another_environment() -> None:
     engine, _ = _engine_with_payload()
 
-    with pytest.raises(SifenValidationError, match="tax environment"):
+    with pytest.raises(TaxEnvironmentError) as refused:
         _prepare(engine, tax_environment="production")
+
+    assert refused.value.code == "sifen.environment_not_allowed"
 
 
 def test_submit_prepared_sends_the_persisted_request_unchanged() -> None:

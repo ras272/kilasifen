@@ -19,14 +19,15 @@ from xsdata.formats.dataclass.serializers import XmlSerializer
 from xsdata.formats.dataclass.serializers.config import SerializerConfig
 
 from kilasifen.domain.common.sifen_results import EVENT_REGISTERED_CODE
+from kilasifen.domain.emitters.environments import allowed_tax_environments
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.domain.events.models import Event
-from kilasifen.engine import PRODUCCION, TEST
 from kilasifen.engine.sdk.errors import (
     SifenUnexpectedResponseError,
     SifenValidationError,
 )
 from kilasifen.engine.transmision.evento import TransmisionEvento, _generate_id
+from kilasifen.infrastructure.sifen.routing import SifenRoute, allowed_route
 
 #: Root element of the answer of the event reception service.
 _EVENT_RESPONSE_ROOT = "rRetEnviEventoDe"
@@ -66,6 +67,9 @@ class EventSubmissionGateway(Protocol):
 
         Raises:
             SifenValidationError: if the event cannot be sent as is.
+            TaxEnvironmentError: if the emitter's environment is unknown, not
+                allowed by the installation or resolves to another host
+                (ADR-0006).
         """
 
     def submit_prepared(
@@ -78,17 +82,24 @@ class EventSubmissionGateway(Protocol):
     ) -> EventSubmissionOutcome:
         """Send a prepared ``rEnviEventoDe`` unchanged and normalize the answer.
 
-        Any exception other than
+        A :class:`~kilasifen.domain.emitters.environments.TaxEnvironmentError`
+        is raised before anything is sent. Any other exception than
         :class:`~kilasifen.engine.sdk.errors.SifenRequestNotSentError` leaves
         the outcome unknown: SIFEN may have processed the request.
         """
 
 
 class KilaSifenEventGateway:
-    """Concrete event submission adapter backed by kilasifen.engine."""
+    """Concrete event submission adapter backed by kilasifen.engine.
+
+    ``deployment_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``, how far
+    the installation reaches; each event travels to the environment of its
+    emitter when that environment is allowed (ADR-0006).
+    """
 
     def __init__(self, deployment_environment: str = "test"):
         self.deployment_environment = deployment_environment
+        self.allowed_environments = allowed_tax_environments(deployment_environment)
         self.serializer = XmlSerializer(
             config=SerializerConfig(xml_declaration=True, encoding="UTF-8")
         )
@@ -101,10 +112,7 @@ class KilaSifenEventGateway:
         certificate_bytes: bytes,
         certificate_password: str,
     ) -> PreparedEventSubmission:
-        if emitter.tax_environment != self.deployment_environment:
-            raise SifenValidationError(
-                "Emitter tax environment does not match this deployment"
-            )
+        self._route(emitter)
         event_xml = _extract_event_xml(event.input_payload)
         request_xml = _build_enviar_evento_request_xml(
             d_id=_generate_id(),
@@ -125,9 +133,8 @@ class KilaSifenEventGateway:
         certificate_bytes: bytes,
         certificate_password: str,
     ) -> EventSubmissionOutcome:
-        ambiente = TEST if emitter.tax_environment == "test" else PRODUCCION
         response_raw = _submit_event_raw(
-            ambiente=ambiente,
+            ambiente=self._route(emitter).ambiente,
             certificate_bytes=certificate_bytes,
             certificate_password=certificate_password,
             request_xml=request_xml,
@@ -142,6 +149,13 @@ class KilaSifenEventGateway:
             result_message=result_message,
             protocol=protocol,
         )
+
+    def _route(self, emitter: Emitter) -> SifenRoute:
+        route = allowed_route(
+            emitter.tax_environment, allowed=self.allowed_environments
+        )
+        route.endpoint("evento")
+        return route
 
 
 def _extract_event_xml(input_payload: dict | None) -> str:

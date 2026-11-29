@@ -53,6 +53,7 @@ from kilasifen.domain.documents.transmission_deadlines import (
     DeadlineAlert,
     transmission_deadline_alerts,
 )
+from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.domain.jobs.models import Job
 from kilasifen.infrastructure.sifen.de_facts import approval_lower_bound, read_de_facts
 from kilasifen.infrastructure.sifen.engine import PreparedSubmission, SubmissionOutcome
@@ -82,6 +83,10 @@ _NOT_DELIVERED_MESSAGE = (
 _SERVER_FAILURE_EXHAUSTED_MESSAGE = (
     "SIFEN kept answering a server failure (0161/0162) or a bare 0160; a manual "
     "retry sends the same signed document again"
+)
+_ENVIRONMENT_REFUSED_MESSAGE = (
+    "the SIFEN environment of this document was refused before anything was "
+    "sent (see code and details); correct the data before an operator retry"
 )
 
 
@@ -283,6 +288,48 @@ class PreparationRefused:
     def apply(self, document: Document, job: Job) -> tuple[Document, Job]:
         updated = replace(document, internal_status="failed", updated_at=_now())
         return updated, _fail(job, category="fiscal_validation", message=self.message)
+
+
+@dataclass(frozen=True, slots=True)
+class EnvironmentRefused:
+    """The SIFEN environment of the attempt was refused; nothing was sent.
+
+    The environment was unknown, outside what the installation allows, or did
+    not resolve to its official host (ADR-0006). The refusal is final: the job
+    fails and nothing is scheduled, so it never leads to a resend. A document
+    that may already be at SIFEN keeps its pending state; any other fails. An
+    operator corrects the data and retries the job, which is checked again.
+    """
+
+    code: str
+    details: dict | None = None
+    may_be_at_sifen: bool = False
+
+    @classmethod
+    def from_error(
+        cls, error: TaxEnvironmentError, *, may_be_at_sifen: bool
+    ) -> EnvironmentRefused:
+        return cls(
+            code=error.code, details=error.details, may_be_at_sifen=may_be_at_sifen
+        )
+
+    def apply(self, document: Document, job: Job) -> tuple[Document, Job]:
+        if self.may_be_at_sifen:
+            updated = _still_pending(document)
+        else:
+            updated = replace(document, internal_status="failed")
+        refused_job = replace(
+            job,
+            status="failed",
+            error_snapshot={
+                "category": "environment_refused",
+                "code": self.code,
+                "message": _ENVIRONMENT_REFUSED_MESSAGE,
+                "details": self.details,
+            },
+            updated_at=_now(),
+        )
+        return replace(updated, updated_at=_now()), refused_job
 
 
 @dataclass(frozen=True, slots=True)
