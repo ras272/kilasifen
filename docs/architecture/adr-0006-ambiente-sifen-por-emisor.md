@@ -134,6 +134,13 @@ las deja `NOT NULL`. El repositorio la toma del emisor cuando quien guarda no
 la declara y rechaza una que no coincida, así que al nacer nunca difiere de la
 del emisor; después nadie la cambia.
 
+La columna es `NOT NULL` y no tiene valor por defecto, a propósito: ningún
+ambiente se supone en silencio. Por eso esta revisión no es compatible con el
+código anterior, que no la escribe: con ella aplicada, cada documento o evento
+que inserte la versión previa falla. Se aplica con la API, el worker y el
+outbox de la versión anterior detenidos (`docs/DEPLOYMENT.md`, «Despliegues
+posteriores»).
+
 Antes de cualquier envío, el worker comprueba que el ambiente del documento,
 el de su emisor y el servidor a usar coincidan y que la instalación lo
 permita (`record_route` en `routing.py`). Un desacuerdo es una falla final y

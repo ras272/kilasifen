@@ -208,6 +208,24 @@ Las migraciones deben ser compatibles con el código anterior
 worker y el outbox del commit anterior. Nunca ejecutar Alembic desde `worker`
 u `outbox` ni desde dos servicios a la vez.
 
+**Excepción: revisión `20261129_18`** (ambiente SIFEN de cada documento y
+evento, ADR-0006). Agrega `documents.sifen_environment` y
+`events.sifen_environment` como `NOT NULL` sin valor por defecto, para que
+ningún ambiente se suponga en silencio. El código anterior no escribe esas
+columnas: con la revisión aplicada, cada documento o evento que inserte la
+versión previa falla. Este despliegue se hace con corte:
+
+1. Detener `api`, `worker` y `outbox` de la versión anterior (por ejemplo,
+   llevarlos a cero réplicas) y esperar a que terminen los jobs en curso.
+2. Tomar el backup de PostgreSQL (ver «Rollback»).
+3. Desplegar `api` con el código nuevo: su pre-deploy aplica
+   `20261129_18`, que completa las filas existentes desde su emisor.
+4. Desplegar `worker` y `outbox` con el mismo commit y volver a su escala
+   habitual; verificar `GET /v1/ready` → 200.
+
+Volver a la versión anterior después de la revisión exige antes
+`alembic downgrade 20261118_17`, también con los tres servicios detenidos.
+
 ## Red, timeouts y apagado
 
 - Exponer públicamente sólo `api` (HTTPS). PostgreSQL y Redis usan la red
