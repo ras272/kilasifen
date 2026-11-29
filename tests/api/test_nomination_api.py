@@ -297,6 +297,7 @@ def test_an_innominado_invoice_is_nominated_and_shows_its_receiver(context) -> N
     published = context["webhooks"].published
     assert [item["event_type"] for item in published] == ["document.nominated"]
     assert published[0]["payload"]["receptor"]["razon_social"] == "CLIENTE NOMINADO SA"
+    assert published[0]["payload"]["sifen_environment"] == "test"
 
     document = context["client"].get(
         f"/v1/emitters/{context['emitter_id']}/documents/fe-innominado", headers=ADMIN

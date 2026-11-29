@@ -260,7 +260,9 @@ nuevos se rechazan al crearse, y sus envíos y consultas antes de la red
   `sifen.environment_host_mismatch`, `sifen.environment_qr_mismatch` y
   `sandbox.test_emitter_required`, que reemplaza a
   `sandbox.test_runtime_required`; documentos y eventos exponen
-  `sifen_environment`. `GET` de un emisor sigue devolviendo `tax_environment`.
+  `sifen_environment`, también en el `data` de sus webhooks, para que quien
+  los recibe distinga un documento de prueba de uno de producción sin otra
+  llamada. `GET` de un emisor sigue devolviendo `tax_environment`.
   Los gateways rechazan con `TaxEnvironmentError`
   (`domain/emitters/environments.py`, un `422`) en lugar de
   `SifenValidationError`.

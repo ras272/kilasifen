@@ -268,6 +268,7 @@ def test_publish_document_status_matches_subscriptions_and_wildcards(tmp_path) -
                     sifen_result_message="ok",
                     created_at=_now(),
                     updated_at=_now(),
+                    sifen_environment="test",
                 )
             )
 
@@ -280,6 +281,15 @@ def test_publish_document_status_matches_subscriptions_and_wildcards(tmp_path) -
         assert len(deliveries) == 3
         assert all(
             delivery.event_type == "document.approved" for delivery in deliveries
+        )
+        # ADR-0006: the receiver tells test and production documents apart.
+        assert {
+            delivery.payload_snapshot["data"]["sifen_environment"]
+            for delivery in deliveries
+        } == {"test"}
+        assert all(
+            '"sifen_environment":"test"' in delivery.request_body
+            for delivery in deliveries
         )
         webhook_jobs = [job for job in jobs if job.job_type == "webhook.deliver"]
         assert len(webhook_jobs) == 3

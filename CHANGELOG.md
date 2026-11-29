@@ -349,6 +349,10 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   dirección sea la del servidor oficial de ese ambiente antes de conectarse. Un
   ambiente desconocido, no permitido o mal ruteado no envía nada; en los
   workers es una falla final `environment_refused`, nunca un reenvío.
+- Los webhooks de documentos (`document.*`) y de eventos (`document.cancelled`,
+  `document.nominated`, `numbering.inutilized`) traen `sifen_environment` en
+  `data`, para distinguir documentos de prueba y de producción sin otra
+  llamada. El cambio es aditivo.
 - Lo que la instalación no alcanza se rechaza al crearse: un documento (tipado
   o raw), un evento o una declaración de numeración de un emisor fuera del
   conjunto permitido responde `422 sifen.environment_not_allowed` antes de

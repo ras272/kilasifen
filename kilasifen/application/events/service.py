@@ -967,6 +967,7 @@ class EventService:
                         "document_id": document.id,
                         "cdc": document.cdc,
                         "event_id": event.id,
+                        "sifen_environment": event.sifen_environment,
                     },
                 )
             return
@@ -987,6 +988,7 @@ class EventService:
                     "cdc": document.cdc,
                     "event_id": event.id,
                     "receptor": typed.get("receptor"),
+                    "sifen_environment": event.sifen_environment,
                 },
             )
             return
@@ -1015,6 +1017,7 @@ class EventService:
                 "timbrado": range_item.timbrado,
                 "sifen_protocol": protocol,
                 "document_ids": [document.id for document in inutilized],
+                "sifen_environment": event.sifen_environment,
             },
         )
 

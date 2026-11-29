@@ -86,6 +86,7 @@ JSON reserializado.
     "document_type": "factura",
     "external_id": "ERP-000123",
     "internal_status": "approved",
+    "sifen_environment": "production",
     "sifen_result_code": "0260",
     "sifen_result_message": "Autorización del DE satisfactoria",
     "sifen_status": "approved"
@@ -110,17 +111,25 @@ en UTC.
 | `document.queued` | Volvió a la cola sin DTE en SIFEN: el request no salió, o SIFEN respondió `0420`. El mismo DE firmado se reenvía mientras queden intentos. | Estado del documento |
 | `document.reconciliation_required` | Se agotaron los intentos sin saber qué tiene SIFEN para el CDC. | Estado del documento |
 | `document.cancelled` | SIFEN registró la cancelación. | Ver abajo |
-| `document.nominated` | SIFEN registró la nominación de una factura innominada. | `document_id`, `cdc`, `event_id`, `receptor` (tal como se envió) |
-| `numbering.inutilized` | SIFEN registró una inutilización. | `event_id`, `document_type`, `establishment`, `point`, `numero_desde`, `numero_hasta`, `timbrado`, `sifen_protocol`, `document_ids` |
+| `document.nominated` | SIFEN registró la nominación de una factura innominada. | `document_id`, `cdc`, `event_id`, `receptor` (tal como se envió), `sifen_environment` |
+| `numbering.inutilized` | SIFEN registró una inutilización. | `event_id`, `document_type`, `establishment`, `point`, `numero_desde`, `numero_hasta`, `timbrado`, `sifen_protocol`, `document_ids`, `sifen_environment` |
 | `webhook.test` | Lo pediste con `POST …/test`. | `{"test": true, "endpoint_id": "..."}` |
 
 El `data` de estado del documento trae `document_id`, `external_id`,
-`document_type`, `internal_status`, `sifen_status`, `sifen_result_code` y
-`sifen_result_message`. No incluye los `fiscal_warnings`: si los necesitás,
-leé el documento con `GET /v1/emitters/{emitter_id}/documents/{document_id}`.
+`document_type`, `internal_status`, `sifen_status`, `sifen_result_code`,
+`sifen_result_message` y `sifen_environment`. No incluye los
+`fiscal_warnings`: si los necesitás, leé el documento con
+`GET /v1/emitters/{emitter_id}/documents/{document_id}`.
+
+`sifen_environment` (`test` o `production`) es el ambiente SIFEN al que
+pertenece el documento o el evento, el de su emisor cuando se creó. Una misma
+instalación puede atender emisores de prueba y de producción, y el sandbox
+aprueba documentos de emisores de prueba sin transmitirlos: un
+`document.approved` con `sifen_environment: test` no tiene valor fiscal.
 
 `document.cancelled` llega con dos formas de `data`. Cuando lo aprueba tu
-evento de cancelación, trae `document_id`, `cdc` y `event_id`. Cuando el worker
+evento de cancelación, trae `document_id`, `cdc`, `event_id` y
+`sifen_environment`. Cuando el worker
 descubre la cancelación al consultar el CDC de un documento pendiente, trae el
 estado del documento. Apoyate sólo en `data.document_id`.
 

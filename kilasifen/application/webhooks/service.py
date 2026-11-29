@@ -233,6 +233,9 @@ class WebhookService:
             "sifen_status": document.sifen_status,
             "sifen_result_code": document.sifen_result_code,
             "sifen_result_message": document.sifen_result_message,
+            # One installation may hold test and production emitters
+            # (ADR-0006): the receiver tells them apart without another call.
+            "sifen_environment": document.sifen_environment,
         }
         return self.publish_event(
             emitter_id=document.emitter_id,

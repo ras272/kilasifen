@@ -246,9 +246,13 @@ def test_cancel_factura_within_48h_succeeds_and_publishes_webhook(
     assert response.status_code == 201
     body = response.json()["data"]
     assert body["event"]["status"] == "approved"
-    assert any(
-        item["event_type"] == "document.cancelled" for item in published_webhooks
-    )
+    cancelled = [
+        item
+        for item in published_webhooks
+        if item["event_type"] == "document.cancelled"
+    ]
+    assert len(cancelled) == 1
+    assert cancelled[0]["payload"]["sifen_environment"] == "test"
 
 
 def test_cancel_nota_credito_within_168h_succeeds(client: TestClient) -> None:
@@ -500,9 +504,13 @@ def test_inutilization_success_publishes_webhook(
     )
     assert response.status_code == 201
     assert response.json()["data"]["event"]["status"] == "approved"
-    assert any(
-        item["event_type"] == "numbering.inutilized" for item in published_webhooks
-    )
+    inutilized = [
+        item
+        for item in published_webhooks
+        if item["event_type"] == "numbering.inutilized"
+    ]
+    assert len(inutilized) == 1
+    assert inutilized[0]["payload"]["sifen_environment"] == "test"
 
 
 def test_inutilization_rejects_used_range(client: TestClient) -> None:
