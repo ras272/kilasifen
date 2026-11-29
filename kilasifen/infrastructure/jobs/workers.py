@@ -295,6 +295,10 @@ def _claim_document_attempt(
         # Every check of the SIFEN environment runs before the submission is
         # made durable: a refusal is final and nothing is ever sent.
         route = _document_route(runtime, document, emitter, action)
+        if action is not AttemptAction.PREPARE:
+            # A DE already signed is only queried, or sent again, in the
+            # environment its QR belongs to; a missing one is refused too.
+            route.require_signed_for_this_environment(document.signed_xml)
         certificate_bytes = runtime.certificate_store.decrypt_bytes(
             certificate.encrypted_p12
         )
@@ -332,9 +336,9 @@ def _claim_document_attempt(
             # Same signed DE (same CDC, signature and dFecFirma) in a new
             # rEnviDe with a fresh dId, stored before it travels (DECISIONES
             # F63, F64).
-            signed_xml = _require_signed_xml(document)
-            route.require_signed_for_this_environment(signed_xml)
-            request_xml = emission_engine.wrap_signed_document(signed_xml=signed_xml)
+            request_xml = emission_engine.wrap_signed_document(
+                signed_xml=_require_signed_xml(document)
+            )
             document = document_repository.save(
                 mark_submitting(document, request_xml=request_xml)
             )

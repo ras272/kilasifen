@@ -52,6 +52,7 @@ from kilasifen.infrastructure.sifen.event import (
     PreparedEventSubmission,
 )
 from kilasifen.testing.database import managed_test_database_url
+from tests._fake_sifen import TEST_QR_FIELD
 
 API_KEY = "secret-key"
 
@@ -1511,7 +1512,7 @@ def _document(
         document_type=document_type,
         payload_snapshot=payload_snapshot,
         generated_xml="<rDE/>",
-        signed_xml="<rDE><Signature/></rDE>",
+        signed_xml=f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>",
         sifen_request_xml="<emit-request/>",
         sifen_response_raw="<emit-response/>",
         last_query_request_xml=None,

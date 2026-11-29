@@ -54,6 +54,7 @@ from kilasifen.infrastructure.sifen.reconciliation import (
     document_found_at_sifen,
     document_not_approved_at_sifen,
 )
+from kilasifen.infrastructure.sifen.routing import sifen_route
 from kilasifen.repositories.certificates import CertificateRepository
 from kilasifen.repositories.documents import DocumentRepository
 from kilasifen.repositories.emitters import EmitterRepository
@@ -122,12 +123,16 @@ class QueryService:
         )
         if not document.cdc:
             raise ConflictError("documents.cdc_required_for_query")
-        # The CDC exists in the environment the document recorded; the
-        # gateway then refuses one the installation does not allow (ADR-0006).
-        require_recorded_environment(
+        # The CDC exists in the environment the document recorded, which is
+        # the one its signed QR names; the gateway then refuses one the
+        # installation does not allow (ADR-0006).
+        environment = require_recorded_environment(
             record="document",
             recorded=document.sifen_environment,
             emitter=emitter.tax_environment,
+        )
+        sifen_route(environment).require_signed_for_this_environment(
+            document.signed_xml
         )
 
         certificate_bytes, certificate_password = self._get_active_certificate_material(

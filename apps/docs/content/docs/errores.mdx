@@ -171,6 +171,7 @@ ERP para revisarlos.
 | `emitters.tax_environment_locked` | `409` | El emisor ya emitió: su ambiente no cambia (`details.tax_environment`). |
 | `sifen.environment_not_allowed` | `422` | La instalación no permite el ambiente del emisor para esa consulta (`details.tax_environment`, `details.allowed`). |
 | `sifen.environment_mismatch` | `422` | El ambiente que registró el documento no es el de su emisor (`details.recorded`, `details.emitter`); no se consulta nada. |
+| `sifen.environment_qr_mismatch` | `422` | El XML firmado del documento no tiene el QR del ambiente al que iría la consulta, o el documento no tiene XML firmado; no se consulta nada. |
 | `limits.rate_exceeded`, `limits.concurrency_exceeded` | `429` | Límite de la credencial: esperar `Retry-After`. |
 | `limits.pre_auth_rate_exceeded`, `limits.pre_auth_concurrency_exceeded` | `429` | Límite por origen, antes de autenticar: esperar `Retry-After`. |
 | `limits.backend_unavailable` | `503` | El limitador no está disponible: reintentar con backoff. |

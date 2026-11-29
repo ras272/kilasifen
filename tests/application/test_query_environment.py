@@ -26,7 +26,7 @@ from kilasifen.infrastructure.db.repositories.jobs import SqlAlchemyJobRepositor
 from kilasifen.infrastructure.db.session import session_scope
 from kilasifen.infrastructure.sifen.query import KilaSifenQueryGateway
 from kilasifen.testing.database import managed_test_database_url
-from tests._fake_sifen import fake_sifen
+from tests._fake_sifen import PRODUCTION_QR_FIELD, TEST_QR_FIELD, fake_sifen
 from tests.application.test_query_service_locks import _seed
 
 
@@ -52,12 +52,14 @@ def _service(session, store, gateway) -> QueryService:
     )
 
 
-def _rewrite(session_factory, *, emitter=None, document=None) -> None:
+def _rewrite(session_factory, *, emitter=None, document=None, signed=None) -> None:
     with session_scope(session_factory) as session:
         if emitter is not None:
             session.execute(update(EmitterModel).values(tax_environment=emitter))
         if document is not None:
             session.execute(update(DocumentModel).values(sifen_environment=document))
+        if signed is not None:
+            session.execute(update(DocumentModel).values(signed_xml=signed))
 
 
 def test_a_document_whose_record_disagrees_is_never_queried(
@@ -79,7 +81,13 @@ def test_a_document_whose_record_disagrees_is_never_queried(
 def test_a_test_installation_never_queries_for_a_production_emitter(
     monkeypatch, session_factory, store
 ) -> None:
-    _rewrite(session_factory, emitter="production", document="production")
+    # A real production emitter left in an installation moved back to test.
+    _rewrite(
+        session_factory,
+        emitter="production",
+        document="production",
+        signed=f"<rDE><Signature/>{PRODUCTION_QR_FIELD}</rDE>",
+    )
 
     with fake_sifen(monkeypatch) as sifen, session_scope(session_factory) as session:
         service = _service(session, store, KilaSifenQueryGateway("test"))
@@ -91,3 +99,38 @@ def test_a_test_installation_never_queries_for_a_production_emitter(
     assert document_refused.value.code == "sifen.environment_not_allowed"
     assert ruc_refused.value.code == "sifen.environment_not_allowed"
     assert sifen.calls == []
+
+
+@pytest.mark.parametrize("reconcile", [False, True])
+@pytest.mark.parametrize(
+    ("environment", "signed"),
+    [
+        # Signed for sifen-test; both rows rewritten to production by hand.
+        ("production", f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>"),
+        # Signed for production; both rows rewritten to test by hand.
+        ("test", f"<rDE><Signature/>{PRODUCTION_QR_FIELD}</rDE>"),
+        # A document with a CDC and no signed DE.
+        ("test", None),
+    ],
+)
+def test_a_cdc_is_only_asked_where_its_document_was_signed(
+    monkeypatch, session_factory, store, environment, signed, reconcile: bool
+) -> None:
+    _rewrite(session_factory, emitter=environment, document=environment)
+    with session_scope(session_factory) as session:
+        session.execute(update(DocumentModel).values(signed_xml=signed))
+
+    with fake_sifen(monkeypatch) as sifen, session_scope(session_factory) as session:
+        service = _service(session, store, KilaSifenQueryGateway("production"))
+        with pytest.raises(TaxEnvironmentError) as refused:
+            service.query_document(
+                emitter_id="emitter-1", document_id="document-1", reconcile=reconcile
+            )
+
+    assert refused.value.code == "sifen.environment_qr_mismatch"
+    assert sifen.calls == []
+    with session_scope(session_factory) as session:
+        document = SqlAlchemyDocumentRepository(session).get("document-1")
+    # The doubt is kept: nothing was asked, nothing changed.
+    assert document.internal_status == "retry_pending"
+    assert document.last_query_at is None

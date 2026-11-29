@@ -466,3 +466,89 @@ def test_a_test_emitter_gets_its_sandbox_outcome_in_a_production_installation(
     assert sifen.calls == []
     assert result["document_status"] == "approved"
     assert "<sandboxSifenResponse" in document.sifen_response_raw
+
+
+# --- A signed DE in doubt is only reconciled where it was signed -----------
+
+
+def _leave_in_doubt(monkeypatch, database: str, job_id: str) -> None:
+    """First attempt signs the DE and gets an unreadable answer."""
+
+    with fake_sifen(monkeypatch) as sifen:
+        sifen.answers["recep_de"] = "<notAnAnswer/>"
+        assert _run(database, job_id)["document_status"] == "retry_pending"
+
+
+def _rewrite_emitter_and_document(database: str, name: str, environment: str):
+    engine = build_engine(database)
+    with engine.begin() as connection:
+        connection.execute(
+            update(EmitterModel)
+            .where(EmitterModel.id == f"emitter-{name}")
+            .values(tax_environment=environment)
+        )
+        connection.execute(
+            update(DocumentModel)
+            .where(DocumentModel.id == f"doc-{name}")
+            .values(sifen_environment=environment)
+        )
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("emitter", "rewritten_to", "signed_for"),
+    [
+        (_TEST_EMITTER, "production", "consultas-test/qr?"),
+        (_PRODUCTION_EMITTER, "test", "consultas/qr?"),
+    ],
+)
+def test_a_document_in_doubt_is_never_reconciled_in_the_other_environment(
+    monkeypatch, database: str, emitter, rewritten_to: str, signed_for: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, emitter)
+    name = emitter[0].removeprefix("emitter-")
+    job_id = _seed_document(database, emitter_id=emitter[0], name=name, number=1)
+    _leave_in_doubt(monkeypatch, database, job_id)
+    signed, _ = _load(database, name)
+    assert signed_for in signed.signed_xml
+    # Both rows rewritten by hand: only the signed QR still tells the truth.
+    _rewrite_emitter_and_document(database, name, rewritten_to)
+
+    with fake_sifen(monkeypatch) as sifen:
+        result = _run(database, job_id)
+        again = _run(database, job_id)
+
+    document, job = _load(database, name)
+    assert sifen.calls == []
+    # The doubt is kept: never failed, never queued for a blind resend.
+    assert result["document_status"] == again["document_status"] == "retry_pending"
+    assert document.internal_status == "retry_pending"
+    assert document.signed_xml == signed.signed_xml
+    assert job.status == "failed"
+    assert job.error_snapshot["category"] == "environment_refused"
+    assert job.error_snapshot["code"] == "sifen.environment_qr_mismatch"
+
+
+def test_a_document_with_a_cdc_and_no_signed_de_is_never_reconciled(
+    monkeypatch, database: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, _TEST_EMITTER)
+    job_id = _seed_document(
+        database,
+        emitter_id="emitter-test",
+        name="unsigned",
+        number=1,
+        internal_status="retry_pending",
+        cdc="01444444017001001000000122026112911234567896",
+    )
+
+    with fake_sifen(monkeypatch) as sifen:
+        _run(database, job_id)
+
+    document, job = _load(database, "unsigned")
+    assert sifen.calls == []
+    assert document.internal_status == "retry_pending"
+    assert job.error_snapshot["code"] == "sifen.environment_qr_mismatch"
+    assert job.error_snapshot["details"]["qr_present"] is False

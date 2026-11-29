@@ -16,6 +16,7 @@ from kilasifen.infrastructure.sifen.event import EventSubmissionOutcome
 from kilasifen.infrastructure.sifen.query import QUERY_FOUND, DocumentQueryOutcome
 from kilasifen.infrastructure.sifen.responses import DocumentContainer, RegisteredEvent
 from kilasifen.testing.typed_documents import fictional_emitter
+from tests._fake_sifen import TEST_QR_FIELD
 
 _CDC = "01444444017001001000010222026100611589812124"
 _APPROVED = EventSubmissionOutcome(
@@ -87,6 +88,7 @@ def _attempt(*, after_uncertain: bool) -> EventAttempt:
         event_type=NOMINATION_EVENT_TYPE,
         document_cdc=_CDC,
         after_uncertain_attempt=after_uncertain,
+        document_signed_xml=f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>",
     )
 
 

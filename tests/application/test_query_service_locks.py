@@ -44,6 +44,7 @@ from kilasifen.infrastructure.sifen.responses import (
     RegisteredEvent,
 )
 from kilasifen.testing.database import managed_test_database_url
+from tests._fake_sifen import TEST_QR_FIELD
 
 _CDC = "01444444017001001000000012026042711234567895"
 
@@ -167,7 +168,7 @@ def test_reconcile_with_0420_queues_the_same_signed_document(
 
     assert outcome.status == QUERY_NOT_FOUND_OR_NOT_APPROVED
     assert document.internal_status == "queued"
-    assert document.signed_xml == "<rDE><Signature/></rDE>"
+    assert document.signed_xml == f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>"
     assert document.sifen_result_code == "0420"
     with session_scope(session_factory) as session:
         job = SqlAlchemyJobRepository(session).get("job-1")
@@ -241,7 +242,7 @@ def test_reconcile_detects_a_cancellation_registered_at_sifen(
     assert outcome.cancelled is True
     assert document.internal_status == "cancelled"
     assert document.sifen_status == "cancelled"
-    assert document.signed_xml == "<rDE><Signature/></rDE>"
+    assert document.signed_xml == f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>"
 
 
 def test_a_plain_query_changes_no_status(
@@ -419,7 +420,7 @@ def _seed(database_url: str, store: EncryptedCertificateStore, *, status: str):
                 document_type="factura",
                 payload_snapshot={},
                 generated_xml="<rDE/>",
-                signed_xml="<rDE><Signature/></rDE>",
+                signed_xml=f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>",
                 sifen_request_xml="<rEnviDe/>",
                 sifen_response_raw=None,
                 last_query_request_xml=None,

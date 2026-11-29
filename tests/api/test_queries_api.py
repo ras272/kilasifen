@@ -39,6 +39,7 @@ from kilasifen.testing.typed_documents import (
     FICTIONAL_EMITTER_DV,
     FICTIONAL_EMITTER_RUC,
 )
+from tests._fake_sifen import TEST_QR_FIELD
 
 API_KEY = "secret-key"
 
@@ -232,7 +233,7 @@ def test_query_document_reconciles_transport_uncertainty_without_resubmission(
     assert reconciled.sifen_status == "approved"
     assert reconciled.sifen_result_code == "0300"
     # DECISIONES F62: the copy in xContenDE never replaces the signed XML.
-    assert reconciled.signed_xml == "<rDE><Signature/></rDE>"
+    assert reconciled.signed_xml == f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>"
     assert reconciled.sifen_approved_at is not None
     assert reconciled.sifen_request_xml == "<emit-request/>"
     assert reconciled.sifen_response_raw == "<emit-response/>"
@@ -317,7 +318,7 @@ def _seed_query_context(
         document_type="factura",
         payload_snapshot={"total": "100000"},
         generated_xml="<rDE/>",
-        signed_xml="<rDE><Signature/></rDE>",
+        signed_xml=f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>",
         sifen_request_xml="<emit-request/>",
         sifen_response_raw="<emit-response/>",
         last_query_request_xml=None,

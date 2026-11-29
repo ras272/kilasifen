@@ -71,6 +71,7 @@ from kilasifen.infrastructure.sifen.query import (
     DocumentQueryOutcome,
     SifenQueryGateway,
 )
+from kilasifen.infrastructure.sifen.routing import sifen_route
 from kilasifen.infrastructure.sifen.typed_event_builder import (
     build_signed_cancel_event_group_xml,
     build_signed_inutilization_event_group_xml,
@@ -598,6 +599,7 @@ class EventService:
                     protocol=protocol,
                 )
             )
+        document = self._event_document(event)
         return EventAttempt(
             job_id=job.id,
             event_id=event.id,
@@ -607,8 +609,9 @@ class EventService:
             certificate_bytes=certificate_bytes,
             certificate_password=certificate_password,
             event_type=event.event_type,
-            document_cdc=self._event_document_cdc(event),
+            document_cdc=document.cdc if document is not None else None,
             after_uncertain_attempt=after_uncertain_attempt,
+            document_signed_xml=document.signed_xml if document is not None else None,
         )
 
     def record_event_attempt(
@@ -658,11 +661,10 @@ class EventService:
             protocol=protocol,
         )
 
-    def _event_document_cdc(self, event: Event) -> str | None:
+    def _event_document(self, event: Event) -> Document | None:
         if not event.document_id:
             return None
-        document = self.document_repository.get(event.document_id)
-        return document.cdc if document is not None else None
+        return self.document_repository.get(event.document_id)
 
     def _trace_document_query(
         self,
@@ -804,7 +806,13 @@ class EventService:
         return stored, prepared.request_xml
 
     def _require_recorded_environments(self, event: Event, emitter) -> None:
-        require_recorded_environment(
+        """The event, its document and that document's signed QR agree.
+
+        A cancellation or nomination acts on the CDC of a signed DE, which
+        only exists in the environment its QR names (ADR-0006).
+        """
+
+        environment = require_recorded_environment(
             record="event",
             recorded=event.sifen_environment,
             emitter=emitter.tax_environment,
@@ -818,6 +826,9 @@ class EventService:
             record="document",
             recorded=document.sifen_environment,
             emitter=emitter.tax_environment,
+        )
+        sifen_route(environment).require_signed_for_this_environment(
+            document.signed_xml
         )
 
     def _create_and_submit_event(
@@ -906,6 +917,7 @@ class EventService:
             return _preparation_refused(exc, may_be_registered=False).apply(
                 event, job
             )
+        document = self._event_document(event)
         attempt = EventAttempt(
             job_id=job.id,
             event_id=event.id,
@@ -915,7 +927,8 @@ class EventService:
             certificate_bytes=certificate_bytes,
             certificate_password=certificate_password,
             event_type=event.event_type,
-            document_cdc=self._event_document_cdc(event),
+            document_cdc=document.cdc if document is not None else None,
+            document_signed_xml=document.signed_xml if document is not None else None,
         )
         return run_event_attempt(
             self.submission_gateway, self.query_gateway, attempt

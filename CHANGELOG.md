@@ -355,8 +355,11 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 - Documentos y eventos registran su ambiente (`sifen_environment`, expuesto en
   las respuestas), tomado del emisor al crearse (revisión `20261129_18`, que
   completa las filas existentes desde su emisor). Antes de enviar, el worker
-  comprueba que registro, emisor, instalación y servidor coincidan y que el XML
-  firmado lleve el QR de ese ambiente.
+  comprueba que registro, emisor, instalación y servidor coincidan. Antes de
+  cualquier llamada por un documento firmado (envío, reenvío, conciliación,
+  consulta y `/reconcile` de la API, cancelación y nominación y su consulta de
+  `xContEv`), el QR del XML firmado tiene que ser el del ambiente de esa
+  llamada (`sifen.environment_qr_mismatch`).
 - Migración desde otro sistema: `PUT
   /v1/emitters/{emitter_id}/numbering/{document_type}/{establishment}/{point}`
   con `last_number` declara el número más alto que usó el sistema anterior en

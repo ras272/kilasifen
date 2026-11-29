@@ -69,6 +69,7 @@ from kilasifen.infrastructure.sifen.responses import (
     CANCELLATION_EVENT_KIND,
     NOMINATION_EVENT_KIND,
 )
+from kilasifen.infrastructure.sifen.routing import sifen_route
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,9 @@ class EventAttempt:
 
     ``after_uncertain_attempt`` tells that an earlier attempt may have
     reached SIFEN without a recorded answer; ``document_cdc`` is the CDC a
-    cancellation is reconciled with.
+    cancellation is reconciled with, and ``document_signed_xml`` the signed
+    DE of that document, whose QR must belong to the environment every call
+    of the attempt reaches (ADR-0006).
     """
 
     job_id: str
@@ -127,6 +130,7 @@ class EventAttempt:
     event_type: str | None = None
     document_cdc: str | None = None
     after_uncertain_attempt: bool = False
+    document_signed_xml: str | None = field(default=None, repr=False)
 
     @property
     def is_cancellation(self) -> bool:
@@ -555,6 +559,7 @@ def send_event_attempt(
     """Send the stored request; every failure becomes a result, none escapes."""
 
     try:
+        _require_signed_document(attempt)
         outcome = gateway.submit_prepared(
             request_xml=attempt.request_xml,
             emitter=attempt.emitter,
@@ -610,6 +615,7 @@ def _registered_event(
         )
     cdc = attempt.document_cdc or ""
     try:
+        _require_signed_document(attempt)
         query = query_gateway.query_document(
             emitter=attempt.emitter,
             certificate_bytes=attempt.certificate_bytes,
@@ -680,6 +686,26 @@ def _registered_event(
         message=f"the CDC query answered {query.result_code}; it is tried again",
         query=query,
         answer=answer,
+    )
+
+
+def _require_signed_document(attempt: EventAttempt) -> None:
+    """Refuse an event on a document signed for another environment.
+
+    A cancellation or nomination acts on the CDC of a signed DE: before any
+    call made for it, the QR of that DE must belong to the environment the
+    call reaches, the emitter's. A document without signed XML is refused
+    too (ADR-0006).
+
+    Raises:
+        TaxEnvironmentError: ``sifen.environment_qr_mismatch`` or
+            ``sifen.environment_unknown``.
+    """
+
+    if not attempt.document_cdc:
+        return
+    sifen_route(attempt.emitter.tax_environment).require_signed_for_this_environment(
+        attempt.document_signed_xml
     )
 
 

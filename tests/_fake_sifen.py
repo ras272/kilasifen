@@ -30,9 +30,12 @@ _SERVICE_BY_PATH = {
 #: ``gCamFuFD`` of a DE signed for the test environment. The worker refuses a
 #: signed DE whose QR link is not its route's (ADR-0006), so doubles of the
 #: emission engine sign with it too.
-TEST_QR_FIELD = (
+TEST_QR_LINK = "https://ekuatia.set.gov.py/consultas-test/qr?nVersion=150"
+TEST_QR_FIELD = f"<gCamFuFD><dCarQR>{TEST_QR_LINK}</dCarQR></gCamFuFD>"
+#: The same field for a DE signed for production.
+PRODUCTION_QR_FIELD = (
     "<gCamFuFD><dCarQR>"
-    "https://ekuatia.set.gov.py/consultas-test/qr?nVersion=150"
+    "https://ekuatia.set.gov.py/consultas/qr?nVersion=150"
     "</dCarQR></gCamFuFD>"
 )
 

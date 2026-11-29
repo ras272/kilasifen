@@ -158,13 +158,18 @@ simulador nunca abre una conexión.
 
 ### 6. Defensa en profundidad
 
-- El XML firmado lleva el QR de su ambiente: el worker comprueba, antes de
-  guardar el pedido que va a viajar, que `dCarQR` empiece con la dirección de
-  consulta del ambiente del documento (`consultas-test` o `consultas`,
-  `engine.sdk.fiscal.QR_BASE_URLS`); si no, `sifen.environment_qr_mismatch`.
-  Ataja un DE firmado para un ambiente que intenta viajar a otro, también en
-  un reenvío del mismo DE firmado, aunque el registro y el emisor se hayan
-  reescrito a mano.
+- El XML firmado lleva el QR de su ambiente (`consultas-test` o
+  `consultas`, `engine.sdk.fiscal.QR_BASE_URLS`). Antes de cualquier llamada
+  al SIFEN hecha por un documento firmado, `dCarQR` tiene que empezar con la
+  dirección de consulta del ambiente al que va esa llamada; si no, o si el
+  documento no tiene XML firmado, `sifen.environment_qr_mismatch` y no sale
+  nada. Vale para el envío de un DE recién firmado, el reenvío del mismo DE,
+  la conciliación por CDC del worker, la consulta y el `/reconcile` de la API,
+  y la cancelación y la nominación de ese documento al prepararse, al
+  enviarse y en la consulta de `xContEv` que las verifica. Así un DE firmado
+  para un ambiente no se envía, no se consulta y no se da por resuelto con la
+  respuesta del otro, aunque el registro y el emisor se hayan reescrito a
+  mano: un documento o evento que pudo llegar al SIFEN conserva su duda.
 - El KuDE imprime el ambiente que registró el documento y rechaza uno
   desconocido (`documents.kude.environment_unknown`) en lugar de rotularlo
   como producción.
@@ -187,7 +192,7 @@ simulador nunca abre una conexión.
 | Registro del documento y del evento | `application/documents/service.py` `_create_document`; `application/events/service.py` `_create_and_submit_event`; `infrastructure/db/repositories/sifen_environment.py`; migración `20261129_18` |
 | Control del worker antes de enviar | `infrastructure/jobs/workers.py` `_claim_document_attempt` (documento, emisor, servidor, QR y directiva del sandbox); `infrastructure/jobs/document_attempts.py` `EnvironmentRefused` |
 | Sandbox | `application/sandbox/service.py` `SandboxOutcomePolicy.apply` y `resolve`; `infrastructure/sandbox/transport.py` e `infrastructure/sandbox/query.py` |
-| QR del XML firmado | `infrastructure/sifen/routing.py` `SifenRoute.require_signed_for_this_environment`, llamado desde `_claim_document_attempt` |
+| QR del XML firmado | `infrastructure/sifen/routing.py` `SifenRoute.require_signed_for_this_environment` (la única implementación), llamado desde `_claim_document_attempt` (preparación, reenvío y conciliación), `QueryService.query_document`, `EventService._require_recorded_environments` y `attempts.py` `_require_signed_document` (envío y consulta de `xContEv`) |
 | KuDE | `infrastructure/kude/data_extractor.py` `_kude_environment` |
 
 ## Cómo pasa una instalación a producción

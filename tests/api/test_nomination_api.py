@@ -41,7 +41,10 @@ from kilasifen.infrastructure.sifen.event import (
     EventSubmissionOutcome,
     PreparedEventSubmission,
 )
-from kilasifen.infrastructure.sifen.typed_xml_builder import build_typed_document_xml
+from kilasifen.infrastructure.sifen.typed_xml_builder import (
+    DCARQR_PENDING_SIGNATURE,
+    build_typed_document_xml,
+)
 from kilasifen.testing.database import managed_test_database_url
 from kilasifen.testing.fiscal_profiles import fictional_fiscal_profile_payload
 from kilasifen.testing.typed_documents import (
@@ -54,6 +57,7 @@ from kilasifen.testing.typed_documents import (
     fictional_stamping,
     typed_document,
 )
+from tests._fake_sifen import TEST_QR_LINK
 
 ADMIN = {"X-API-Key": "secret-key"}
 _FISCAL_NOW = datetime(2026, 4, 25, 12, 0, 0, tzinfo=PARAGUAY_TZ)
@@ -182,9 +186,15 @@ def _create_emitter(client: TestClient) -> str:
 
 def _invoice(doc_id: str, emitter_id: str, *, cliente: dict, cdc: str, **changes):
     document = typed_document(factura_payload(cliente=cliente))
-    signed = build_typed_document_xml(
-        document=document, emitter=fictional_emitter(), stamping=fictional_stamping()
-    ).generated_xml
+    # The QR the platform writes after signing, for the test environment.
+    signed = (
+        build_typed_document_xml(
+            document=document,
+            emitter=fictional_emitter(),
+            stamping=fictional_stamping(),
+        )
+        .generated_xml.replace(DCARQR_PENDING_SIGNATURE, TEST_QR_LINK)
+    )
     values = {"internal_status": "approved", "sifen_status": "approved", **changes}
     return replace(
         document,

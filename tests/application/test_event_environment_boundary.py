@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from cryptography.fernet import Fernet
@@ -17,6 +18,8 @@ from sqlalchemy import update
 
 import kilasifen.application.events.service as event_service_module
 from kilasifen.application.events.attempts import (
+    CANCEL_EVENT_TYPE,
+    NOMINATION_EVENT_TYPE,
     EventAttempt,
     EventEnvironmentRefused,
     run_event_attempt,
@@ -46,7 +49,7 @@ from kilasifen.infrastructure.jobs.workers import process_event_job
 from kilasifen.infrastructure.sifen.event import KilaSifenEventGateway
 from kilasifen.infrastructure.sifen.query import KilaSifenQueryGateway
 from kilasifen.testing.database import managed_test_database_url
-from tests._fake_sifen import fake_sifen
+from tests._fake_sifen import PRODUCTION_QR_FIELD, TEST_QR_FIELD, fake_sifen
 from tests.api.test_events_api import RecordingEventQueue, _seed_event_context
 from tests.application.test_event_attempt_transactions import (
     _Context,
@@ -110,24 +113,40 @@ class _RefusingQuery(_Query):
         raise _REFUSED
 
 
-def _attempt(*, after_uncertain_attempt: bool = False) -> EventAttempt:
+_TEST_SIGNED = f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>"
+_PRODUCTION_SIGNED = f"<rDE><Signature/>{PRODUCTION_QR_FIELD}</rDE>"
+
+
+def _attempt(
+    *,
+    after_uncertain_attempt: bool = False,
+    tax_environment: str = "test",
+    signed_xml: str | None = _TEST_SIGNED,
+    event_type: str = CANCEL_EVENT_TYPE,
+) -> EventAttempt:
     return EventAttempt(
         job_id="job-1",
         event_id="event-1",
         attempt_number=1,
         request_xml="<rEnviEventoDe/>",
-        emitter=None,
+        emitter=SimpleNamespace(tax_environment=tax_environment),
         certificate_bytes=b"",
         certificate_password="",
-        event_type="cancel_document",
+        event_type=event_type,
         document_cdc="01444444017001001000000012026042711234567895",
         after_uncertain_attempt=after_uncertain_attempt,
+        document_signed_xml=signed_xml,
     )
 
 
-def _move_emitter_to_production(context: _Context) -> None:
-    # An installation moved back to test, with an emitter of production whose
-    # document and event were recorded as production.
+def _rewrite_to_production(context: _Context, *, signed_for: str) -> None:
+    """Rewrite the emitter and every record of it to production by hand.
+
+    ``signed_for="production"`` also gives the document a production QR: a
+    real production emitter left in an installation moved back to test.
+    ``signed_for="test"`` keeps the QR the document was signed with.
+    """
+
     with _session(context) as session:
         session.execute(
             update(EmitterModel)
@@ -140,6 +159,17 @@ def _move_emitter_to_production(context: _Context) -> None:
                 .where(table.emitter_id == "emitter-1")
                 .values(sifen_environment="production")
             )
+        if signed_for == "production":
+            session.execute(
+                update(DocumentModel)
+                .where(DocumentModel.emitter_id == "emitter-1")
+                .values(signed_xml=_PRODUCTION_SIGNED)
+            )
+
+
+def _move_emitter_to_production(context: _Context) -> None:
+    # An installation moved back to test, with an emitter of production.
+    _rewrite_to_production(context, signed_for="production")
 
 
 def test_a_refusal_at_send_time_is_final(cancellation: _Context) -> None:
@@ -239,3 +269,95 @@ def test_an_event_whose_record_disagrees_with_its_emitter_is_never_sent(
     assert job.error_snapshot["category"] == "environment_refused"
     assert job.error_snapshot["code"] == "sifen.environment_mismatch"
     assert job.error_snapshot["details"]["record"] == record
+
+
+# --- The QR of the signed document guards every call on it -----------------
+
+
+def test_a_cancellation_of_a_test_signed_document_never_reaches_production(
+    cancellation: _Context, monkeypatch
+) -> None:
+    _rewrite_to_production(cancellation, signed_for="test")
+
+    with fake_sifen(monkeypatch) as sifen:
+        _run(cancellation, KilaSifenEventGateway("production"))
+
+    event, job = _load(cancellation)
+    assert sifen.calls == []
+    assert event.status == "failed"
+    assert event.sifen_request_xml is None
+    assert job.error_snapshot["code"] == "sifen.environment_qr_mismatch"
+
+
+def test_an_uncertain_cancellation_refused_by_its_qr_keeps_its_doubt(
+    cancellation: _Context, monkeypatch
+) -> None:
+    with _session(cancellation) as session:
+        events = SqlAlchemyEventRepository(session)
+        events.save(replace(events.get(cancellation.event_id), status="retry_pending"))
+    _rewrite_to_production(cancellation, signed_for="test")
+
+    with fake_sifen(monkeypatch) as sifen:
+        _run(
+            cancellation,
+            KilaSifenEventGateway("production"),
+            query=KilaSifenQueryGateway("production"),
+        )
+
+    event, job = _load(cancellation)
+    assert sifen.calls == []
+    assert event.status == "reconciliation_required"
+    assert job.error_snapshot["code"] == "sifen.environment_qr_mismatch"
+
+
+@pytest.mark.parametrize("event_type", [CANCEL_EVENT_TYPE, NOMINATION_EVENT_TYPE])
+@pytest.mark.parametrize(
+    ("tax_environment", "signed_xml"),
+    [("production", _TEST_SIGNED), ("test", _PRODUCTION_SIGNED), ("test", None)],
+)
+def test_an_event_on_a_document_signed_elsewhere_is_never_sent(
+    cancellation: _Context, event_type: str, tax_environment: str, signed_xml
+) -> None:
+    gateway = _Gateway()
+
+    result = run_event_attempt(
+        gateway,
+        _Query(error=AssertionError("unexpected query")),
+        _attempt(
+            tax_environment=tax_environment,
+            signed_xml=signed_xml,
+            event_type=event_type,
+        ),
+    )
+    event, job = _load(cancellation)
+    updated_event, updated_job, _ = result.apply(event, job)
+
+    assert gateway.submitted_requests == []
+    assert updated_event.status == "failed"
+    assert updated_job.error_snapshot["code"] == "sifen.environment_qr_mismatch"
+
+
+@pytest.mark.parametrize("event_type", [CANCEL_EVENT_TYPE, NOMINATION_EVENT_TYPE])
+def test_the_verification_query_checks_the_qr_before_asking(
+    cancellation: _Context, event_type: str
+) -> None:
+    gateway = _Gateway()
+    query = _Query()
+
+    result = run_event_attempt(
+        gateway,
+        query,
+        _attempt(
+            after_uncertain_attempt=True,
+            tax_environment="production",
+            signed_xml=_TEST_SIGNED,
+            event_type=event_type,
+        ),
+    )
+    event, job = _load(cancellation)
+    updated_event, updated_job, _ = result.apply(event, job)
+
+    assert query.calls == 0
+    assert gateway.submitted_requests == []
+    assert updated_event.status == "reconciliation_required"
+    assert updated_job.error_snapshot["code"] == "sifen.environment_qr_mismatch"
