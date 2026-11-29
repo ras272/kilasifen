@@ -917,6 +917,13 @@ class DocumentResponse(BaseModel):
             "observación 1005 (transmisión extemporánea)."
         ),
     )
+    sifen_environment: str | None = Field(
+        default=None,
+        description=(
+            "Ambiente SIFEN al que pertenece: el de su emisor al crearse. "
+            "No cambia nunca, y todo envío y consulta va a ese ambiente."
+        ),
+    )
     created_at: datetime
     updated_at: datetime
 

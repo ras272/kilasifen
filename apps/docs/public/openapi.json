@@ -1713,6 +1713,18 @@
             ],
             "title": "Point"
           },
+          "sifen_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ambiente SIFEN al que pertenece: el de su emisor al crearse. No cambia nunca, y todo envío y consulta va a ese ambiente.",
+            "title": "Sifen Environment"
+          },
           "sifen_request_xml": {
             "anyOf": [
               {
@@ -2004,6 +2016,7 @@
             "type": "string"
           },
           "tax_environment": {
+            "description": "Ambiente SIFEN del emisor: `test` (sin valor fiscal) o `production`. Todos sus envíos y consultas van a ese ambiente. Tiene que estar permitido por la instalación: con `KILA_SIFEN_SIFEN_ENVIRONMENT=test` sólo `test`; con `production`, los dos. Si no, `422 emitters.tax_environment_mismatch` con los valores permitidos en `details.allowed`.",
             "enum": [
               "test",
               "production"
@@ -2619,6 +2632,7 @@
             "type": "string"
           },
           "tax_environment": {
+            "description": "Ambiente SIFEN al que van todos los envíos del emisor.",
             "title": "Tax Environment",
             "type": "string"
           },
@@ -2713,6 +2727,7 @@
                 "type": "null"
               }
             ],
+            "description": "Ambiente SIFEN del emisor: `test` (sin valor fiscal) o `production`. Todos sus envíos y consultas van a ese ambiente. Tiene que estar permitido por la instalación: con `KILA_SIFEN_SIFEN_ENVIRONMENT=test` sólo `test`; con `production`, los dos. Si no, `422 emitters.tax_environment_mismatch` con los valores permitidos en `details.allowed`. Sólo cambia mientras el emisor no emitió: con un documento o evento en cualquier estado, una serie con números usados o un ajuste de numeración, otro valor responde `409 emitters.tax_environment_locked`.",
             "title": "Tax Environment"
           }
         },
@@ -3018,6 +3033,18 @@
               }
             ],
             "title": "Input Payload"
+          },
+          "sifen_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ambiente SIFEN al que pertenece: el de su emisor al crearse. No cambia nunca, y todo envío y consulta va a ese ambiente.",
+            "title": "Sifen Environment"
           },
           "sifen_request_xml": {
             "anyOf": [
@@ -8111,7 +8138,7 @@
         ]
       },
       "patch": {
-        "description": "Cambiar `csc` o `csc_id` exige además el scope `secrets:write`.\n\n**Scope:** `tenant:write` (también `platform:admin`).",
+        "description": "Cambiar `csc` o `csc_id` exige además el scope `secrets:write`. `tax_environment` sólo cambia mientras el emisor no emitió (`409 emitters.tax_environment_locked`).\n\n**Scope:** `tenant:write` (también `platform:admin`).",
         "operationId": "update_emitter_v1_emitters__emitter_id__patch",
         "parameters": [
           {
@@ -9439,7 +9466,7 @@
             }
           },
           {
-            "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+            "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
             "in": "header",
             "name": "X-Kila-Test-Outcome",
             "required": false,
@@ -9452,7 +9479,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+              "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
               "title": "X-Kila-Test-Outcome"
             }
           }
@@ -9681,7 +9708,7 @@
             }
           },
           {
-            "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+            "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
             "in": "header",
             "name": "X-Kila-Test-Outcome",
             "required": false,
@@ -9694,7 +9721,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+              "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
               "title": "X-Kila-Test-Outcome"
             }
           }
@@ -9923,7 +9950,7 @@
             }
           },
           {
-            "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+            "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
             "in": "header",
             "name": "X-Kila-Test-Outcome",
             "required": false,
@@ -9936,7 +9963,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+              "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
               "title": "X-Kila-Test-Outcome"
             }
           }
@@ -10165,7 +10192,7 @@
             }
           },
           {
-            "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+            "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
             "in": "header",
             "name": "X-Kila-Test-Outcome",
             "required": false,
@@ -10178,7 +10205,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Fuerza un resultado determinístico del SIFEN. Sólo en un despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde `422 sandbox.test_runtime_required`.",
+              "description": "Fuerza un resultado determinístico del SIFEN sin transmitir el documento. Sólo para un emisor con `tax_environment: test`, en cualquier instalación; para uno de producción responde `422 sandbox.test_emitter_required`.",
               "title": "X-Kila-Test-Outcome"
             }
           }

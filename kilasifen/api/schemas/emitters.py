@@ -24,6 +24,13 @@ _CSC_DESCRIPTION = (
     "Nunca se devuelve."
 )
 _CSC_ID_PATTERN = r"^[0-9]{1,4}$"
+_TAX_ENVIRONMENT_DESCRIPTION = (
+    "Ambiente SIFEN del emisor: `test` (sin valor fiscal) o `production`. Todos "
+    "sus envíos y consultas van a ese ambiente. Tiene que estar permitido por "
+    "la instalación: con `KILA_SIFEN_SIFEN_ENVIRONMENT=test` sólo `test`; con "
+    "`production`, los dos. Si no, `422 emitters.tax_environment_mismatch` con "
+    "los valores permitidos en `details.allowed`."
+)
 _CSC_ID_DESCRIPTION = (
     "IdCSC: de 1 a 4 dígitos entre 1 y 9999; se guarda con cuatro dígitos "
     "(`1` → `0001`)."
@@ -196,7 +203,9 @@ class EmitterCreateRequest(BaseModel):
     legal_name: str = Field(
         min_length=4, max_length=255, description=_LEGAL_NAME_DESCRIPTION
     )
-    tax_environment: Literal["test", "production"]
+    tax_environment: Literal["test", "production"] = Field(
+        description=_TAX_ENVIRONMENT_DESCRIPTION
+    )
     csc: str | None = Field(
         default=None, pattern=_CSC_PATTERN, repr=False, description=_CSC_DESCRIPTION
     )
@@ -218,7 +227,15 @@ class EmitterUpdateRequest(BaseModel):
     legal_name: str | None = Field(
         default=None, min_length=4, max_length=255, description=_LEGAL_NAME_DESCRIPTION
     )
-    tax_environment: Literal["test", "production"] | None = None
+    tax_environment: Literal["test", "production"] | None = Field(
+        default=None,
+        description=(
+            f"{_TAX_ENVIRONMENT_DESCRIPTION} Sólo cambia mientras el emisor no "
+            "emitió: con un documento o evento en cualquier estado, una serie "
+            "con números usados o un ajuste de numeración, otro valor responde "
+            "`409 emitters.tax_environment_locked`."
+        ),
+    )
     csc: str | None = Field(
         default=None, pattern=_CSC_PATTERN, repr=False, description=_CSC_DESCRIPTION
     )
@@ -240,7 +257,9 @@ class EmitterResponse(BaseModel):
     ruc: str
     dv: str
     legal_name: str
-    tax_environment: str
+    tax_environment: str = Field(
+        description="Ambiente SIFEN al que van todos los envíos del emisor."
+    )
     status: str
     csc_configured: bool
     csc_id: str | None

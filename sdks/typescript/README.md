@@ -104,8 +104,9 @@ también envía el header `Idempotency-Key`, que la API hoy ignora.
 
 ### Resultados determinísticos del sandbox
 
-En un despliegue con `KILA_SIFEN_ENVIRONMENT=test` podés forzar el resultado
-del SIFEN sin armar headers a mano:
+Con un emisor de `tax_environment: test`, en cualquier instalación, podés
+forzar el resultado del SIFEN sin transmitir el documento ni armar headers a
+mano:
 
 ```ts
 await kila.facturas.create(
@@ -132,8 +133,8 @@ await kila.facturas.create(
 `approved_with_observation`, `rejected`, `transport_timeout` y
 `accepted_but_response_lost`. Los dos últimos simulan un resultado incierto
 para probar la reconciliación. El SDK envía `X-Kila-Test-Outcome` sólo con
-esta opción y rechaza ese header si lo agregás a mano; fuera del runtime de
-test la API responde `422 sandbox.test_runtime_required`.
+esta opción y rechaza ese header si lo agregás a mano; para un emisor de
+producción la API responde `422 sandbox.test_emitter_required`.
 
 ## Emitir una nota de crédito
 

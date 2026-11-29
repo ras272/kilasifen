@@ -109,7 +109,11 @@ def get_emitter(
 @router.patch(
     "/{emitter_id}",
     response_model=EmitterEnvelope,
-    description="Cambiar `csc` o `csc_id` exige además el scope `secrets:write`.",
+    description=(
+        "Cambiar `csc` o `csc_id` exige además el scope `secrets:write`. "
+        "`tax_environment` sólo cambia mientras el emisor no emitió "
+        "(`409 emitters.tax_environment_locked`)."
+    ),
 )
 def update_emitter(
     emitter_id: str,

@@ -76,9 +76,10 @@ export interface CreateOptions extends RequestOptions {
    */
   idempotencyKey: string;
   /**
-   * Deterministic SIFEN result for automated tests. The API answers
-   * `422 sandbox.test_runtime_required` outside a deployment with
-   * `KILA_SIFEN_ENVIRONMENT=test`.
+   * Deterministic SIFEN result for automated tests, without transmitting the
+   * document. Only for an emitter whose `tax_environment` is `test`, in any
+   * installation; for a production emitter the API answers
+   * `422 sandbox.test_emitter_required`.
    */
   sandboxOutcome?: SandboxOutcome;
 }
@@ -405,6 +406,11 @@ export interface Document {
   document_number: number | null;
   /** Fiscal warnings found at creation, such as an extemporaneous emission date. */
   fiscal_warnings: string[];
+  /**
+   * SIFEN environment the document belongs to (`test` or `production`): its
+   * emitter's when it was created. It never changes.
+   */
+  sifen_environment: string | null;
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
 }
@@ -529,6 +535,11 @@ export interface FiscalEvent {
   status: string;
   sifen_result_code: string | null;
   sifen_result_message: string | null;
+  /**
+   * SIFEN environment the event belongs to (`test` or `production`): its
+   * emitter's when it was created. It never changes.
+   */
+  sifen_environment: string | null;
   created_at: IsoDateTime;
   updated_at: IsoDateTime;
 }

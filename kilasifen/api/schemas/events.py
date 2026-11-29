@@ -164,6 +164,13 @@ class EventResponse(BaseModel):
     status: str
     sifen_result_code: str | None
     sifen_result_message: str | None
+    sifen_environment: str | None = Field(
+        default=None,
+        description=(
+            "Ambiente SIFEN al que pertenece: el de su emisor al crearse. "
+            "No cambia nunca, y todo envío y consulta va a ese ambiente."
+        ),
+    )
     created_at: datetime
     updated_at: datetime
 

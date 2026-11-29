@@ -30,6 +30,7 @@ const DOCUMENT = {
   point: null,
   document_number: null,
   fiscal_warnings: [],
+  sifen_environment: "test",
   created_at: "2026-08-22T12:00:00Z",
   updated_at: "2026-08-22T12:00:00Z",
 };

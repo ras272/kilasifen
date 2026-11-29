@@ -175,6 +175,7 @@ def test_get_event_returns_event_and_job(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()["data"]
     assert body["event"]["id"] == event_id
+    assert body["event"]["sifen_environment"] == "test"
     assert body["job"]["related_entity_id"] == event_id
     assert body["job"]["job_type"] == "event.submit"
 

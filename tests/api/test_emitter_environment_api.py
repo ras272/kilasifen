@@ -124,7 +124,7 @@ def _create_with_profile(client: TestClient, *, external_id: str, ruc: str, dv: 
     return response.json()["data"]["emitter"]["id"]
 
 
-def _issue_factura(client: TestClient, emitter_id: str) -> None:
+def _issue_factura(client: TestClient, emitter_id: str) -> dict:
     response = client.post(
         f"/v1/emitters/{emitter_id}/documents/facturas",
         headers=_HEADERS,
@@ -142,6 +142,7 @@ def _issue_factura(client: TestClient, emitter_id: str) -> None:
         },
     )
     assert response.status_code == 201
+    return response.json()["data"]["document"]
 
 
 def test_an_emitter_that_issued_keeps_its_environment(client: TestClient) -> None:
@@ -183,11 +184,16 @@ def test_a_document_records_the_environment_of_its_emitter(
     emitter_id = _create_with_profile(
         client, external_id="recorded", ruc="44444401", dv="7"
     )
-    _issue_factura(client, emitter_id)
+    created = _issue_factura(client, emitter_id)
 
     with session_scope(client.app.state.session_factory) as session:
         documents = SqlAlchemyDocumentRepository(session).list_recent(
             emitter_id=emitter_id
         )
+    fetched = client.get(
+        f"/v1/emitters/{emitter_id}/documents/{created['id']}", headers=_HEADERS
+    )
 
     assert [document.sifen_environment for document in documents] == ["test"]
+    assert created["sifen_environment"] == "test"
+    assert fetched.json()["data"]["document"]["sifen_environment"] == "test"

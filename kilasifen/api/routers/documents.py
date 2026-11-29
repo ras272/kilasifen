@@ -66,9 +66,10 @@ def get_sandbox_outcome(
         default=None,
         alias="X-Kila-Test-Outcome",
         description=(
-            "Fuerza un resultado determinístico del SIFEN. Sólo en un "
-            "despliegue con `KILA_SIFEN_ENVIRONMENT=test`; en otro responde "
-            "`422 sandbox.test_runtime_required`."
+            "Fuerza un resultado determinístico del SIFEN sin transmitir el "
+            "documento. Sólo para un emisor con `tax_environment: test`, en "
+            "cualquier instalación; para uno de producción responde "
+            "`422 sandbox.test_emitter_required`."
         ),
     ),
 ) -> SandboxOutcome | None:
