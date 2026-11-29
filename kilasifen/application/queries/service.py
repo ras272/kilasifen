@@ -39,6 +39,7 @@ from kilasifen.domain.common.fiscal_states import (
     DOCUMENT_SUBMITTING_STATUS,
 )
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.emitters.environments import require_recorded_environment
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.engine.sdk.errors import SifenTransportError
 from kilasifen.infrastructure.crypto.certificate_store import EncryptedCertificateStore
@@ -121,6 +122,13 @@ class QueryService:
         )
         if not document.cdc:
             raise ConflictError("documents.cdc_required_for_query")
+        # The CDC exists in the environment the document recorded; the
+        # gateway then refuses one the installation does not allow (ADR-0006).
+        require_recorded_environment(
+            record="document",
+            recorded=document.sifen_environment,
+            emitter=emitter.tax_environment,
+        )
 
         certificate_bytes, certificate_password = self._get_active_certificate_material(
             emitter_id
