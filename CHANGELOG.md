@@ -368,7 +368,11 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   cualquier llamada por un documento firmado (envío, reenvío, conciliación,
   consulta y `/reconcile` de la API, cancelación y nominación y su consulta de
   `xContEv`), el QR del XML firmado tiene que ser el del ambiente de esa
-  llamada (`sifen.environment_qr_mismatch`).
+  llamada (`sifen.environment_qr_mismatch`). Cambia el endpoint raw deprecado
+  de eventos (`POST /v1/emitters/{emitter_id}/events`, sólo administradores):
+  un evento ligado a un documento que nunca se firmó se rechaza al prepararse
+  con `sifen.environment_qr_mismatch` (`details.qr_present: false`), cuando
+  antes se enviaba.
 - Migración desde otro sistema: `PUT
   /v1/emitters/{emitter_id}/numbering/{document_type}/{establishment}/{point}`
   con `last_number` declara el número más alto que usó el sistema anterior en

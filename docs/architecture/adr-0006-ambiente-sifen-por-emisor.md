@@ -187,6 +187,11 @@ simulador nunca abre una conexión.
   para un ambiente no se envía, no se consulta y no se da por resuelto con la
   respuesta del otro, aunque el registro y el emisor se hayan reescrito a
   mano: un documento o evento que pudo llegar al SIFEN conserva su duda.
+  También vale para el endpoint raw deprecado de eventos
+  (`POST /v1/emitters/{emitter_id}/events`, sólo administradores): un evento
+  ligado a un documento que nunca se firmó se rechaza al prepararse
+  (`qr_present: false`), cuando antes se enviaba, porque un evento actúa
+  sobre el CDC de un DE firmado.
 - El KuDE imprime el ambiente que registró el documento y rechaza uno
   desconocido con la misma regla que todo lo demás
   (`422 sifen.environment_unknown`), en lugar de rotularlo como producción.
