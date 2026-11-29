@@ -330,13 +330,24 @@ Antes de tocar `apps/docs`, leer su `AGENTS.md`.
   el servidor del `tax_environment` del emisor por el mapeo de
   `infrastructure/sifen/routing.py`, sin rama `else`, y comprueba el servidor
   oficial antes de conectarse; nunca se resuelve el ambiente de otra forma.
-  Documentos y eventos registran su `sifen_environment` al crearse y el
-  worker exige que registro, emisor, instalación, servidor y QR del XML
-  firmado coincidan antes de enviar. Un rechazo es `TaxEnvironmentError` y en
-  los workers una falla final `environment_refused`, nunca un reenvío. El
-  ambiente de un emisor que emitió no cambia (`emitters.tax_environment_locked`,
+  Documentos, eventos y declaraciones de numeración de un emisor fuera del
+  alcance se rechazan al crearse (`sifen.environment_not_allowed`, después del
+  replay idempotente); `DocumentService`, `EventService` y
+  `NumberingSeriesService` reciben ese alcance como
+  `deployment_tax_environment`. Documentos y eventos registran su
+  `sifen_environment` al crearse (también va en sus webhooks) y el worker
+  exige que registro, emisor, instalación y servidor coincidan antes de
+  enviar. Antes de cualquier llamada por un documento firmado (envío,
+  reenvío, conciliación, consulta o `/reconcile` de la API, cancelación o
+  nominación y su consulta de `xContEv`), el QR del XML firmado tiene que ser
+  el del ambiente de esa llamada: la única implementación es
+  `SifenRoute.require_signed_for_this_environment`. Un rechazo es
+  `TaxEnvironmentError` y en los workers una falla final `environment_refused`,
+  nunca un reenvío; lo que pudo llegar al SIFEN conserva su duda. El ambiente
+  de un emisor que emitió no cambia (`emitters.tax_environment_locked`,
   `EmitterRepository.has_issued`). `X-Kila-Test-Outcome` sólo vale para
-  emisores `test`, en cualquier instalación.
+  emisores `test`, en cualquier instalación. La revisión `20261129_18` se
+  aplica con la versión anterior detenida (`docs/DEPLOYMENT.md`).
 
 ## Esquemas XSD
 
