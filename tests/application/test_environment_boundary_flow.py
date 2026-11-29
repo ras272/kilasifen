@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
+from sqlalchemy import update
 
 from kilasifen.config import Settings
 from kilasifen.domain.certificates.models import Certificate
@@ -21,6 +22,7 @@ from kilasifen.domain.common.paraguay_time import paraguay_now
 from kilasifen.domain.jobs.models import Job
 from kilasifen.infrastructure.crypto.certificate_store import EncryptedCertificateStore
 from kilasifen.infrastructure.db.base import Base
+from kilasifen.infrastructure.db.models import DocumentModel, EmitterModel, JobModel
 from kilasifen.infrastructure.db.repositories.certificates import (
     SqlAlchemyCertificateRepository,
 )
@@ -292,3 +294,119 @@ def test_a_refused_job_is_not_retried_by_itself(monkeypatch, database: str) -> N
     assert sifen.calls == []
     assert first["job_status"] == again["job_status"] == "failed"
     assert job.attempts == 1
+
+
+# --- The record, the emitter and the host must agree ------------------------
+
+
+def _tamper(database: str, *, emitter=None, document=None, **document_values):
+    """Write a disagreement the API no longer allows straight into the rows."""
+
+    engine = build_engine(database)
+    with engine.begin() as connection:
+        if emitter is not None:
+            connection.execute(
+                update(EmitterModel)
+                .where(EmitterModel.id == "emitter-test")
+                .values(tax_environment=emitter)
+            )
+        values = dict(document_values)
+        if document is not None:
+            values["sifen_environment"] = document
+        if values:
+            connection.execute(
+                update(DocumentModel)
+                .where(DocumentModel.id == "doc-t")
+                .values(**values)
+            )
+    engine.dispose()
+
+
+def _queue_again(database: str) -> None:
+    """Leave an issued document waiting for a resend of its signed DE."""
+
+    _tamper(database, internal_status="queued", sifen_status=None)
+    engine = build_engine(database)
+    with engine.begin() as connection:
+        connection.execute(
+            update(JobModel)
+            .where(JobModel.id == "job-t")
+            .values(status="queued", finished_at=None)
+        )
+    engine.dispose()
+
+
+def _assert_refused(database: str, sifen, code: str) -> None:
+    document, job = _load(database, "t")
+    assert sifen.calls == []
+    assert job.status == "failed"
+    assert job.error_snapshot["category"] == "environment_refused"
+    assert job.error_snapshot["code"] == code
+
+
+@pytest.mark.parametrize(
+    ("emitter", "document", "code"),
+    [
+        ("production", None, "sifen.environment_mismatch"),
+        (None, "production", "sifen.environment_mismatch"),
+        ("staging", None, "sifen.environment_unknown"),
+        (None, "staging", "sifen.environment_unknown"),
+    ],
+)
+def test_a_document_that_disagrees_with_its_emitter_is_never_sent(
+    monkeypatch, database: str, emitter, document, code: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, _TEST_EMITTER)
+    job_id = _seed_document(database, emitter_id="emitter-test", name="t", number=1)
+    _tamper(database, emitter=emitter, document=document)
+
+    with fake_sifen(monkeypatch) as sifen:
+        _run(database, job_id)
+
+    _assert_refused(database, sifen, code)
+    stored, _ = _load(database, "t")
+    assert stored.internal_status == "failed"
+    assert stored.sifen_request_xml is None
+
+
+def test_the_same_signed_document_travels_again_to_its_own_host(
+    monkeypatch, database: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, _TEST_EMITTER)
+    job_id = _seed_document(database, emitter_id="emitter-test", name="t", number=1)
+    with fake_sifen(monkeypatch):
+        _run(database, job_id)
+    signed, _ = _load(database, "t")
+    _queue_again(database)
+
+    with fake_sifen(monkeypatch) as sifen:
+        result = _run(database, job_id)
+
+    resent, _ = _load(database, "t")
+    assert result["document_status"] == "approved"
+    assert sifen.hosts == [TEST_HOST]
+    assert resent.signed_xml == signed.signed_xml
+
+
+def test_a_test_signed_document_never_travels_to_production(
+    monkeypatch, database: str
+) -> None:
+    _use(monkeypatch, _production_installation())
+    _seed_emitter(database, _TEST_EMITTER)
+    job_id = _seed_document(database, emitter_id="emitter-test", name="t", number=1)
+    with fake_sifen(monkeypatch):
+        _run(database, job_id)
+    _queue_again(database)
+    # Both the record and the emitter rewritten to production by hand: only
+    # the QR link of the signed DE still tells where it was signed for.
+    _tamper(database, emitter="production", document="production")
+
+    with fake_sifen(monkeypatch) as sifen:
+        _run(database, job_id)
+
+    _assert_refused(database, sifen, "sifen.environment_qr_mismatch")
+    document, _ = _load(database, "t")
+    assert document.internal_status == "failed"
+    assert "consultas-test/qr?" in document.signed_xml

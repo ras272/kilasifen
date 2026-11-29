@@ -58,6 +58,7 @@ from kilasifen.infrastructure.sifen.query import (
     DocumentQueryOutcome,
 )
 from kilasifen.testing.database import managed_test_database_url
+from tests._fake_sifen import TEST_QR_FIELD
 
 
 def test_process_document_job_persists_emission_artifacts(tmp_path) -> None:
@@ -74,7 +75,7 @@ def test_process_document_job_persists_emission_artifacts(tmp_path) -> None:
                 signed_xml=(
                     '<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
                     '<DE Id="0180012345"/>'
-                    "<Signature/></rDE>"
+                    f"<Signature/>{TEST_QR_FIELD}</rDE>"
                 ),
                 request_xml="<soap>request</soap>",
                 response_raw="<soap>response</soap>",
@@ -279,7 +280,7 @@ def test_process_document_job_publishes_webhook_events_when_enabled(
             emission_engine=FakeEmissionEngine(
                 **_answer(
                     generated_xml="<rDE/>",
-                    signed_xml="<rDE><Signature/></rDE>",
+                    signed_xml=f"<rDE><Signature/>{TEST_QR_FIELD}</rDE>",
                     request_xml="<soap>request</soap>",
                     response_raw="<soap>response</soap>",
                     sifen_status="approved",
@@ -346,7 +347,7 @@ def test_process_document_job_propagates_worker_correlation_id(
                     signed_xml=(
                         '<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
                         '<DE Id="0180012345"/>'
-                        "<Signature/></rDE>"
+                        f"<Signature/>{TEST_QR_FIELD}</rDE>"
                     ),
                     request_xml="<soap>request</soap>",
                     response_raw="<soap>response</soap>",
@@ -391,7 +392,7 @@ def test_process_document_job_marks_rejected_outcome_without_engine_exception(
                     signed_xml=(
                         '<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
                         '<DE Id="0180099999"/>'
-                        "<Signature/></rDE>"
+                        f"<Signature/>{TEST_QR_FIELD}</rDE>"
                     ),
                     request_xml="<soap>request</soap>",
                     response_raw="<soap>response</soap>",
@@ -441,7 +442,7 @@ def test_an_unclassified_answer_is_reconciled_not_rejected(tmp_path) -> None:
                         generated_xml="<rDE/>",
                         signed_xml=(
                             '<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
-                            '<DE Id="0180012345"/><Signature/></rDE>'
+                            f'<DE Id="0180012345"/><Signature/>{TEST_QR_FIELD}</rDE>'
                         ),
                         request_xml="<soap>request</soap>",
                         response_raw="<soap>response</soap>",
@@ -529,7 +530,10 @@ def test_retry_queries_cdc_and_does_not_resubmit_when_sifen_has_document(
                     document,
                     internal_status="retry_pending",
                     cdc="0180012345",
-                    signed_xml='<rDE><DE Id="0180012345"/><Signature/></rDE>',
+                    signed_xml=(
+                        '<rDE><DE Id="0180012345"/>'
+                        f"<Signature/>{TEST_QR_FIELD}</rDE>"
+                    ),
                     sifen_request_xml="<emit-request/>",
                     sifen_response_raw="<emit-response/>",
                 )
@@ -609,7 +613,7 @@ def test_a_cdc_sifen_does_not_approve_is_queued_and_resent_as_signed(
         assert document is not None
         assert document.cdc == "0180012345"
         assert document.signed_xml == (
-            '<rDE><DE Id="0180012345"/><Signature/></rDE>'
+            f'<rDE><DE Id="0180012345"/><Signature/>{TEST_QR_FIELD}</rDE>'
         )
         assert document.last_query_request_xml == "<query/>"
         assert document.last_query_response_raw == "<not-found/>"
@@ -916,7 +920,10 @@ def test_an_emission_date_before_the_timbrado_is_refused_locally(tmp_path) -> No
 
 _PREPARED = PreparedSubmission(
     generated_xml="<rDE/>",
-    signed_xml='<rDE><DE Id="0180012345"/><Signature/></rDE>',
+    signed_xml=(
+        '<rDE><DE Id="0180012345"/>'
+        f"<Signature/>{TEST_QR_FIELD}</rDE>"
+    ),
     request_xml="<rEnviDe><dId>101</dId></rEnviDe>",
     cdc="0180012345",
 )
@@ -1052,7 +1059,10 @@ def _seed_retry_pending_document(database_url: str, *, attempts: int) -> None:
                 sifen_status="retry_pending",
                 cdc="0180012345",
                 generated_xml="<rDE/>",
-                signed_xml='<rDE><DE Id="0180012345"/><Signature/></rDE>',
+                signed_xml=(
+                    '<rDE><DE Id="0180012345"/>'
+                    f"<Signature/>{TEST_QR_FIELD}</rDE>"
+                ),
                 sifen_request_xml="<emit-request/>",
                 sifen_response_raw="<emit-response/>",
             )

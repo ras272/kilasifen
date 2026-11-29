@@ -197,6 +197,8 @@ class DocumentModel(TimestampMixin, Base):
     timbrado: Mapped[str | None] = mapped_column(String(8))
     security_code: Mapped[str | None] = mapped_column(String(9))
     fiscal_warnings: Mapped[list[str] | None] = mapped_column(JSON)
+    # The emitter's tax_environment when the row was created (ADR-0006).
+    sifen_environment: Mapped[str] = mapped_column(String(16), nullable=False)
 
     emitter: Mapped[EmitterModel] = relationship(back_populates="documents")
     events: Mapped[list["EventModel"]] = relationship(back_populates="document")
@@ -351,6 +353,8 @@ class EventModel(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
     sifen_result_code: Mapped[str | None] = mapped_column(String(16))
     sifen_result_message: Mapped[str | None] = mapped_column(Text)
+    # The emitter's tax_environment when the row was created (ADR-0006).
+    sifen_environment: Mapped[str] = mapped_column(String(16), nullable=False)
 
     emitter: Mapped[EmitterModel] = relationship(back_populates="events")
     document: Mapped[DocumentModel | None] = relationship(back_populates="events")

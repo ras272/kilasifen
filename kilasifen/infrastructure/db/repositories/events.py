@@ -1,11 +1,16 @@
 """SQLAlchemy implementation of the event repository."""
 
+from dataclasses import replace
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from kilasifen.domain.events.models import Event
 from kilasifen.infrastructure.db.locks import locked_fresh
 from kilasifen.infrastructure.db.models import EventModel
+from kilasifen.infrastructure.db.repositories.sifen_environment import (
+    environment_at_creation,
+)
 from kilasifen.repositories.events import EventRepository
 
 
@@ -18,6 +23,15 @@ class SqlAlchemyEventRepository(EventRepository):
     def save(self, event: Event) -> Event:
         existing = self.session.get(EventModel, event.id)
         if existing is None:
+            event = replace(
+                event,
+                sifen_environment=environment_at_creation(
+                    self.session,
+                    record="event",
+                    emitter_id=event.emitter_id,
+                    declared=event.sifen_environment,
+                ),
+            )
             model = EventModel(
                 id=event.id,
                 emitter_id=event.emitter_id,
@@ -31,6 +45,7 @@ class SqlAlchemyEventRepository(EventRepository):
                 status=event.status,
                 sifen_result_code=event.sifen_result_code,
                 sifen_result_message=event.sifen_result_message,
+                sifen_environment=event.sifen_environment,
                 created_at=event.created_at,
                 updated_at=event.updated_at,
             )
@@ -46,6 +61,7 @@ class SqlAlchemyEventRepository(EventRepository):
             existing.status = event.status
             existing.sifen_result_code = event.sifen_result_code
             existing.sifen_result_message = event.sifen_result_message
+            # sifen_environment is never written again (ADR-0006).
             existing.updated_at = event.updated_at
 
         self.session.flush()
@@ -96,4 +112,5 @@ def _to_domain(model: EventModel) -> Event:
         sifen_result_message=model.sifen_result_message,
         created_at=model.created_at,
         updated_at=model.updated_at,
+        sifen_environment=model.sifen_environment,
     )

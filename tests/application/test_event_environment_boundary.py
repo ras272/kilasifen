@@ -25,7 +25,7 @@ from kilasifen.application.events.service import EventService
 from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.infrastructure.crypto.certificate_store import EncryptedCertificateStore
 from kilasifen.infrastructure.db.base import Base
-from kilasifen.infrastructure.db.models import EmitterModel
+from kilasifen.infrastructure.db.models import DocumentModel, EmitterModel, EventModel
 from kilasifen.infrastructure.db.repositories.certificates import (
     SqlAlchemyCertificateRepository,
 )
@@ -126,13 +126,20 @@ def _attempt(*, after_uncertain_attempt: bool = False) -> EventAttempt:
 
 
 def _move_emitter_to_production(context: _Context) -> None:
-    # An installation moved back to test, with an emitter of production.
+    # An installation moved back to test, with an emitter of production whose
+    # document and event were recorded as production.
     with _session(context) as session:
         session.execute(
             update(EmitterModel)
             .where(EmitterModel.id == "emitter-1")
             .values(tax_environment="production")
         )
+        for table in (DocumentModel, EventModel):
+            session.execute(
+                update(table)
+                .where(table.emitter_id == "emitter-1")
+                .values(sifen_environment="production")
+            )
 
 
 def test_a_refusal_at_send_time_is_final(cancellation: _Context) -> None:
@@ -210,3 +217,25 @@ def test_an_uncertain_event_refused_at_preparation_is_not_failed(
     assert sifen.calls == []
     assert event.status == "reconciliation_required"
     assert job.error_snapshot["category"] == "environment_refused"
+
+
+@pytest.mark.parametrize(
+    ("table", "record"),
+    [(EventModel, "event"), (DocumentModel, "document")],
+)
+def test_an_event_whose_record_disagrees_with_its_emitter_is_never_sent(
+    cancellation: _Context, monkeypatch, table, record: str
+) -> None:
+    with _session(cancellation) as session:
+        session.execute(update(table).values(sifen_environment="production"))
+
+    with fake_sifen(monkeypatch) as sifen:
+        _run(cancellation, KilaSifenEventGateway("production"))
+
+    event, job = _load(cancellation)
+    assert sifen.calls == []
+    assert event.status == "failed"
+    assert event.sifen_request_xml is None
+    assert job.error_snapshot["category"] == "environment_refused"
+    assert job.error_snapshot["code"] == "sifen.environment_mismatch"
+    assert job.error_snapshot["details"]["record"] == record

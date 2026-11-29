@@ -31,6 +31,7 @@ from kilasifen.domain.documents.kude_availability import (
     normalize_kude_status,
 )
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.emitters.environments import require_known_tax_environment
 from kilasifen.domain.jobs.models import Job
 from kilasifen.domain.sandbox import SandboxOutcome
 from kilasifen.repositories.documents import DocumentRepository
@@ -159,6 +160,7 @@ class DocumentService:
         )
 
         require_active_emitter(self.emitter_repository, emitter_id)
+        sifen_environment = self._emitter_environment(emitter_id)
 
         if idempotency_key:
             existing = self.document_repository.get_by_idempotency_key(
@@ -243,6 +245,7 @@ class DocumentService:
             document_number=document_number,
             security_code=security_code,
             fiscal_warnings=fiscal_warnings,
+            sifen_environment=sifen_environment,
         )
         saved_document = self.document_repository.save(document)
         if fiscal_warnings:
@@ -377,6 +380,19 @@ class DocumentService:
             invoice=self.document_repository.get_by_cdc(emitter_id, cdc),
             nominations=self.nominations,
         )
+
+    def _emitter_environment(self, emitter_id: str) -> str:
+        """SIFEN environment a new document of the emitter belongs to.
+
+        Read while the caller holds the emitter row lock, which an
+        environment change also takes, so it cannot move meanwhile
+        (ADR-0006).
+        """
+
+        emitter = self.emitter_repository.get_summary(emitter_id)
+        if emitter is None:
+            raise NotFoundError("emitters.not_found")
+        return require_known_tax_environment(emitter.tax_environment)
 
     def _require_fiscal_identity(self, emitter_id: str, typed_payload: dict) -> None:
         emitter = self.emitter_repository.get_summary(emitter_id)

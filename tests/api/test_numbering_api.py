@@ -365,7 +365,10 @@ def test_next_number_skips_approved_inutilized_ranges_like_emission(
         ranges = (("approved", 1543, 1550), ("rejected", 1551, 1560))
         for status, desde, hasta in ranges:
             event = EventModel(
-                emitter_id=emitter_id, event_type="inutilizacion", status=status
+                emitter_id=emitter_id,
+                event_type="inutilizacion",
+                status=status,
+                sifen_environment="test",
             )
             session.add(event)
             session.flush()

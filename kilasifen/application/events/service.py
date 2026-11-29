@@ -38,7 +38,10 @@ from kilasifen.domain.common.fiscal_states import (
 from kilasifen.domain.common.paraguay_time import paraguay_now
 from kilasifen.domain.documents.models import Document
 from kilasifen.domain.documents.receiver import ReceiverRuleError
-from kilasifen.domain.emitters.environments import TaxEnvironmentError
+from kilasifen.domain.emitters.environments import (
+    TaxEnvironmentError,
+    require_recorded_environment,
+)
 from kilasifen.domain.events.inutilization import (
     ACTIVE_JOB_STATUSES,
     inutilization_deadline,
@@ -774,8 +777,15 @@ class EventService:
         certificate_bytes: bytes,
         certificate_password: str,
     ) -> tuple[Event, str]:
-        """Persist the signed event and its exact request as ``submitting``."""
+        """Persist the signed event and its exact request as ``submitting``.
 
+        Raises:
+            TaxEnvironmentError: if the environment the event, or the document
+                it acts on, recorded is not its emitter's (ADR-0006); the
+                gateway refuses one the installation does not allow.
+        """
+
+        self._require_recorded_environments(event, emitter)
         prepared = self.submission_gateway.prepare_event(
             event=event,
             emitter=emitter,
@@ -792,6 +802,23 @@ class EventService:
             )
         )
         return stored, prepared.request_xml
+
+    def _require_recorded_environments(self, event: Event, emitter) -> None:
+        require_recorded_environment(
+            record="event",
+            recorded=event.sifen_environment,
+            emitter=emitter.tax_environment,
+        )
+        if not event.document_id:
+            return
+        document = self.document_repository.get(event.document_id)
+        if document is None:
+            raise NotFoundError("documents.not_found")
+        require_recorded_environment(
+            record="document",
+            recorded=document.sifen_environment,
+            emitter=emitter.tax_environment,
+        )
 
     def _create_and_submit_event(
         self,
@@ -822,6 +849,7 @@ class EventService:
             sifen_result_message=None,
             created_at=timestamp,
             updated_at=timestamp,
+            sifen_environment=emitter.tax_environment,
         )
         saved_event = self.event_repository.save(event)
         job = self.job_service.create_job(

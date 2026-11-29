@@ -37,6 +37,7 @@ from kilasifen.infrastructure.sifen.engine import (
 )
 from kilasifen.logging import reset_correlation_id, set_correlation_id
 from kilasifen.testing.database import managed_test_database_url
+from tests._fake_sifen import TEST_QR_FIELD
 
 
 def test_rq_queue_enqueues_document_job_with_expected_payload() -> None:
@@ -284,7 +285,7 @@ class FakeEmissionEngine:
         del kwargs
         return PreparedSubmission(
             generated_xml="<rDE/>",
-            signed_xml='<rDE><DE Id="0180012345"/><Signature/></rDE>',
+            signed_xml=f'<rDE><DE Id="0180012345"/><Signature/>{TEST_QR_FIELD}</rDE>',
             request_xml="<rEnviDe><dId>1</dId></rEnviDe>",
             cdc="0180012345",
         )

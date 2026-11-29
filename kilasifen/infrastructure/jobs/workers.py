@@ -106,7 +106,7 @@ from kilasifen.infrastructure.sifen.query import (
     KilaSifenQueryGateway,
     SifenQueryGateway,
 )
-from kilasifen.infrastructure.sifen.routing import SifenRoute, allowed_route
+from kilasifen.infrastructure.sifen.routing import SifenRoute, record_route
 from kilasifen.infrastructure.webhooks.deliverer import WebhookDeliverer
 from kilasifen.infrastructure.webhooks.publisher import SavepointWebhookPublisher
 from kilasifen.infrastructure.webhooks.security import WebhookUrlPolicy
@@ -292,7 +292,52 @@ def _claim_document_attempt(
 
     action = select_action(document)
     try:
-        _document_route(runtime, emitter, action)
+        # Every check of the SIFEN environment runs before the submission is
+        # made durable: a refusal is final and nothing is ever sent.
+        route = _document_route(runtime, document, emitter, action)
+        certificate_bytes = runtime.certificate_store.decrypt_bytes(
+            certificate.encrypted_p12
+        )
+        certificate_password = runtime.certificate_store.decrypt_text(
+            certificate.encrypted_password
+        )
+        emission_engine, query_gateway = _document_gateways(runtime, document)
+
+        if action is AttemptAction.PREPARE:
+            try:
+                stamping = _stamping_for_emission(session, document, runtime)
+                prepared = emission_engine.prepare_document(
+                    document=document,
+                    emitter=emitter,
+                    certificate_bytes=certificate_bytes,
+                    certificate_password=certificate_password,
+                    stamping=stamping,
+                )
+            except SifenValidationError as exc:
+                recorded = conclude_attempt(
+                    document,
+                    job,
+                    attempt_number=job.attempts,
+                    result=PreparationRefused(str(exc)),
+                )
+                return _DocumentJobFinished(
+                    _persist_document_attempt(session, recorded, publish_status)
+                )
+            route.require_signed_for_this_environment(prepared.signed_xml)
+            timbrado = read_de_facts(prepared.signed_xml).timbrado or stamping.number
+            document = document_repository.save(
+                mark_submitting(document, prepared, timbrado=timbrado)
+            )
+        elif action is AttemptAction.RESEND:
+            # Same signed DE (same CDC, signature and dFecFirma) in a new
+            # rEnviDe with a fresh dId, stored before it travels (DECISIONES
+            # F63, F64).
+            signed_xml = _require_signed_xml(document)
+            route.require_signed_for_this_environment(signed_xml)
+            request_xml = emission_engine.wrap_signed_document(signed_xml=signed_xml)
+            document = document_repository.save(
+                mark_submitting(document, request_xml=request_xml)
+            )
     except TaxEnvironmentError as exc:
         return _DocumentJobFinished(
             _refuse_environment(
@@ -303,59 +348,6 @@ def _claim_document_attempt(
                 action=action,
                 publish_status=publish_status,
             )
-        )
-
-    certificate_bytes = runtime.certificate_store.decrypt_bytes(
-        certificate.encrypted_p12
-    )
-    certificate_password = runtime.certificate_store.decrypt_text(
-        certificate.encrypted_password
-    )
-    emission_engine, query_gateway = _document_gateways(runtime, document)
-
-    if action is AttemptAction.PREPARE:
-        try:
-            stamping = _stamping_for_emission(session, document, runtime)
-            prepared = emission_engine.prepare_document(
-                document=document,
-                emitter=emitter,
-                certificate_bytes=certificate_bytes,
-                certificate_password=certificate_password,
-                stamping=stamping,
-            )
-        except TaxEnvironmentError as exc:
-            return _DocumentJobFinished(
-                _refuse_environment(
-                    session,
-                    document,
-                    job,
-                    error=exc,
-                    action=action,
-                    publish_status=publish_status,
-                )
-            )
-        except SifenValidationError as exc:
-            recorded = conclude_attempt(
-                document,
-                job,
-                attempt_number=job.attempts,
-                result=PreparationRefused(str(exc)),
-            )
-            return _DocumentJobFinished(
-                _persist_document_attempt(session, recorded, publish_status)
-            )
-        timbrado = read_de_facts(prepared.signed_xml).timbrado or stamping.number
-        document = document_repository.save(
-            mark_submitting(document, prepared, timbrado=timbrado)
-        )
-    elif action is AttemptAction.RESEND:
-        # Same signed DE (same CDC, signature and dFecFirma) in a new rEnviDe
-        # with a fresh dId, stored before it travels (DECISIONES F63, F64).
-        request_xml = emission_engine.wrap_signed_document(
-            signed_xml=_require_signed_xml(document)
-        )
-        document = document_repository.save(
-            mark_submitting(document, request_xml=request_xml)
         )
 
     return _ClaimedDocumentAttempt(
@@ -375,20 +367,24 @@ def _claim_document_attempt(
 
 def _document_route(
     runtime: _DocumentRuntime,
+    document: Document,
     emitter: Emitter,
     action: AttemptAction,
 ) -> SifenRoute:
     """Route of this attempt, checked before anything can be sent (ADR-0006).
 
-    The emitter's environment must be one the installation allows and its
-    address the official host of that environment.
+    The environment the document recorded must be its emitter's, one the
+    installation allows, and its address the official host of that
+    environment.
 
     Raises:
         TaxEnvironmentError: if any of it fails.
     """
 
-    route = allowed_route(
-        emitter.tax_environment,
+    route = record_route(
+        record="document",
+        recorded_environment=document.sifen_environment,
+        emitter_environment=emitter.tax_environment,
         allowed=allowed_tax_environments(runtime.settings.sifen_environment),
     )
     route.endpoint("cons_de" if action is AttemptAction.RECONCILE else "recep_de")

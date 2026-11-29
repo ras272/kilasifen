@@ -17,12 +17,13 @@ from kilasifen.infrastructure.db.session import (
 from kilasifen.infrastructure.jobs.workers import process_document_job
 from kilasifen.infrastructure.sandbox.transport import DeterministicSandboxTransport
 from kilasifen.testing.database import managed_test_database_url
+from tests._fake_sifen import TEST_QR_FIELD
 from tests.application.test_emission_flow import (
     _fernet_key,
     _seed_emission_context,
 )
 
-_SIGNED_XML = '<rDE><DE Id="0180012345"/><Signature/></rDE>'
+_SIGNED_XML = f'<rDE><DE Id="0180012345"/><Signature/>{TEST_QR_FIELD}</rDE>'
 
 
 def test_accepted_response_lost_reconciles_by_cdc_without_resubmission(

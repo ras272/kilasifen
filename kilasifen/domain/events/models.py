@@ -22,3 +22,7 @@ class Event:
     sifen_result_message: str | None
     created_at: datetime
     updated_at: datetime
+    # SIFEN environment the event belongs to: its emitter's when it was
+    # created, never changed afterwards (ADR-0006). ``None`` only on an object
+    # not stored yet; the repository records the emitter's.
+    sifen_environment: str | None = None

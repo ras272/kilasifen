@@ -53,3 +53,7 @@ class Document:
     # Codes of fiscal warnings found at creation, such as an emission date
     # that makes the transmission extemporaneous (1005).
     fiscal_warnings: tuple[str, ...] = ()
+    # SIFEN environment the document belongs to: its emitter's when it was
+    # created, never changed afterwards (ADR-0006). ``None`` only on an object
+    # not stored yet; the repository records the emitter's.
+    sifen_environment: str | None = None

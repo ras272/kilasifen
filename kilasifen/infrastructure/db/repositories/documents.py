@@ -1,11 +1,16 @@
 """SQLAlchemy implementation of the document repository."""
 
+from dataclasses import replace
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from kilasifen.domain.documents.models import Document
 from kilasifen.infrastructure.db.locks import locked_fresh
 from kilasifen.infrastructure.db.models import DocumentModel
+from kilasifen.infrastructure.db.repositories.sifen_environment import (
+    environment_at_creation,
+)
 from kilasifen.repositories.documents import DocumentRepository
 
 
@@ -18,6 +23,15 @@ class SqlAlchemyDocumentRepository(DocumentRepository):
     def save(self, document: Document) -> Document:
         existing = self.session.get(DocumentModel, document.id)
         if existing is None:
+            document = replace(
+                document,
+                sifen_environment=environment_at_creation(
+                    self.session,
+                    record="document",
+                    emitter_id=document.emitter_id,
+                    declared=document.sifen_environment,
+                ),
+            )
             model = DocumentModel(
                 id=document.id,
                 emitter_id=document.emitter_id,
@@ -47,6 +61,7 @@ class SqlAlchemyDocumentRepository(DocumentRepository):
                 timbrado=document.timbrado,
                 security_code=document.security_code,
                 fiscal_warnings=list(document.fiscal_warnings) or None,
+                sifen_environment=document.sifen_environment,
                 created_at=document.created_at,
                 updated_at=document.updated_at,
             )
@@ -76,6 +91,7 @@ class SqlAlchemyDocumentRepository(DocumentRepository):
             existing.sifen_messages = document.sifen_messages
             existing.retryable_server_error = document.retryable_server_error
             existing.timbrado = document.timbrado
+            # sifen_environment is never written again (ADR-0006).
             existing.updated_at = document.updated_at
         self.session.flush()
         return document
@@ -246,4 +262,5 @@ def _to_domain(model: DocumentModel) -> Document:
         timbrado=model.timbrado,
         security_code=model.security_code,
         fiscal_warnings=tuple(model.fiscal_warnings or ()),
+        sifen_environment=model.sifen_environment,
     )

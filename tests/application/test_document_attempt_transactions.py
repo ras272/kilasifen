@@ -67,6 +67,7 @@ from kilasifen.infrastructure.sifen.query import (
     QUERY_NOT_FOUND_OR_NOT_APPROVED,
 )
 from kilasifen.testing.database import managed_test_database_url
+from tests._fake_sifen import TEST_QR_FIELD
 from tests.application.test_emission_flow import (
     _PREPARED,
     FakeEmissionEngine,
@@ -399,7 +400,7 @@ def test_a_final_answer_of_a_superseded_attempt_is_still_recorded(
 def test_the_persisted_request_is_exactly_the_one_sent(database_url: str) -> None:
     signed_xml = (
         '<rDE xmlns="http://ekuatia.set.gov.py/sifen/xsd">'
-        f'<DE Id="{_PREPARED.cdc}"/><Signature/></rDE>'
+        f'<DE Id="{_PREPARED.cdc}"/><Signature/>{TEST_QR_FIELD}</rDE>'
     )
     mapper = Mock()
     mapper.map_document.return_value = SimpleNamespace(
@@ -423,7 +424,8 @@ def test_the_persisted_request_is_exactly_the_one_sent(database_url: str) -> Non
     document, _ = _load(database_url)
     assert sent == [document.sifen_request_xml]
     assert "<dId>1</dId>" not in sent[0]
-    assert f'<DE Id="{_PREPARED.cdc}"/><Signature/></rDE></xDE>' in sent[0]
+    expected = f'<DE Id="{_PREPARED.cdc}"/><Signature/>{TEST_QR_FIELD}</rDE></xDE>'
+    assert expected in sent[0]
 
 
 def test_a_busy_emitter_reschedules_the_job_without_spending_an_attempt(

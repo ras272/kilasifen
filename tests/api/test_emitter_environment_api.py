@@ -13,7 +13,10 @@ from kilasifen.api.deps import _emitter_repository, get_db_session, get_emitter_
 from kilasifen.application.emitters.service import EmitterService
 from kilasifen.config import get_settings
 from kilasifen.infrastructure.db.base import Base
-from kilasifen.infrastructure.db.session import build_engine
+from kilasifen.infrastructure.db.repositories.documents import (
+    SqlAlchemyDocumentRepository,
+)
+from kilasifen.infrastructure.db.session import build_engine, session_scope
 from kilasifen.testing.database import managed_test_database_url
 from kilasifen.testing.fiscal_profiles import fictional_fiscal_profile_payload
 
@@ -172,3 +175,19 @@ def test_an_emitter_that_issued_keeps_its_environment(client: TestClient) -> Non
     fetched = client.get(f"/v1/emitters/{issued}", headers=_HEADERS)
     assert fetched.json()["data"]["emitter"]["tax_environment"] == "test"
     assert fetched.json()["data"]["emitter"]["legal_name"] == "EMISOR RENOMBRADO SA"
+
+
+def test_a_document_records_the_environment_of_its_emitter(
+    client: TestClient,
+) -> None:
+    emitter_id = _create_with_profile(
+        client, external_id="recorded", ruc="44444401", dv="7"
+    )
+    _issue_factura(client, emitter_id)
+
+    with session_scope(client.app.state.session_factory) as session:
+        documents = SqlAlchemyDocumentRepository(session).list_recent(
+            emitter_id=emitter_id
+        )
+
+    assert [document.sifen_environment for document in documents] == ["test"]

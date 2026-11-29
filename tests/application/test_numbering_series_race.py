@@ -115,6 +115,7 @@ def _number_document(
                 point="001",
                 document_number=number,
                 internal_status="queued",
+                sifen_environment="test",
             )
         )
         session.flush()

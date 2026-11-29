@@ -46,6 +46,12 @@ _TEST_AMBIENTE_WARNING = (
     "DE generado en ambiente de prueba - sin valor comercial ni fiscal"
 )
 
+#: KuDE label and public query portal of each SIFEN environment.
+_KUDE_ENVIRONMENTS = {
+    "test": ("test", "https://ekuatia.set.gov.py/consultas-test/"),
+    "production": ("produccion", "https://ekuatia.set.gov.py/consultas/"),
+}
+
 
 def extract_kude_data(*, document: Document, emitter: Emitter) -> dict:
     """Build the normalized KuDE dict for one signed document."""
@@ -72,13 +78,10 @@ def extract_kude_data(*, document: Document, emitter: Emitter) -> dict:
         i_tide, ("desconocido", "KuDE", "Documento Electrónico")
     )
 
-    ambiente = (
-        "test" if (emitter.tax_environment or "").lower() == "test" else "produccion"
-    )
-    portal_root = (
-        "https://ekuatia.set.gov.py/consultas-test/"
-        if ambiente == "test"
-        else "https://ekuatia.set.gov.py/consultas/"
+    # A stored document always has its record; one built in memory has not.
+    recorded = document.sifen_environment
+    ambiente, portal_root = _kude_environment(
+        emitter.tax_environment if recorded is None else recorded
     )
 
     emisor = _build_emisor(g_emis)
@@ -350,6 +353,18 @@ def _build_totales(g_tot: ET.Element, *, moneda: str) -> dict:
 
 def _t(name: str) -> str:
     return f"{{{_NS}}}{name}"
+
+
+def _kude_environment(tax_environment: str | None) -> tuple[str, str]:
+    """Label and portal of the environment the document belongs to (ADR-0006).
+
+    An unknown value is refused, never printed as production.
+    """
+
+    environment = _KUDE_ENVIRONMENTS.get(str(tax_environment))
+    if environment is None:
+        raise SifenValidationError("documents.kude.environment_unknown")
+    return environment
 
 
 def _required(parent: ET.Element, name: str) -> ET.Element:

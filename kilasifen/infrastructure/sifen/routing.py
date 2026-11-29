@@ -19,8 +19,10 @@ from kilasifen.domain.emitters.environments import (
     TaxEnvironmentError,
     require_allowed_tax_environment,
     require_known_tax_environment,
+    require_recorded_environment,
 )
 from kilasifen.engine import PRODUCCION, TEST, get_endpoint
+from kilasifen.engine.sdk.fiscal import QR_BASE_URLS
 
 #: Engine code of each environment (``PRODUCCION`` is 1 and ``TEST`` is 2).
 _AMBIENTES: dict[str, int] = {
@@ -35,6 +37,10 @@ _OFFICIAL_HOSTS: dict[str, str] = {
     TEST_ENVIRONMENT: "sifen-test.set.gov.py",
     PRODUCTION_ENVIRONMENT: "sifen.set.gov.py",
 }
+
+#: ``dCarQR`` of a signed DE; it sits outside the signed ``<DE>``.
+_QR_START = "<dCarQR>"
+_QR_END = "</dCarQR>"
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +76,29 @@ class SifenRoute:
             )
         return url
 
+    def require_signed_for_this_environment(self, signed_xml: str | None) -> None:
+        """Refuse a signed DE whose QR link belongs to another environment.
+
+        The QR is computed when the DE is signed, from its emitter's
+        environment (MT v150 §13.8: ``consultas-test`` or ``consultas``). A DE
+        without that link, or with the other environment's, never travels on
+        this route, also when the same signed DE is sent again.
+
+        Raises:
+            TaxEnvironmentError: ``sifen.environment_qr_mismatch``.
+        """
+
+        qr_link = _qr_link(signed_xml)
+        expected = QR_BASE_URLS[self.tax_environment]
+        if qr_link is None or not qr_link.startswith(expected):
+            raise TaxEnvironmentError(
+                "sifen.environment_qr_mismatch",
+                details={
+                    "tax_environment": self.tax_environment,
+                    "qr_present": qr_link is not None,
+                },
+            )
+
 
 def sifen_route(tax_environment: str | None) -> SifenRoute:
     """Route of a known environment, without looking at the installation.
@@ -94,3 +123,34 @@ def allowed_route(
 
     return sifen_route(require_allowed_tax_environment(tax_environment, allowed))
 
+
+def record_route(
+    *,
+    record: str,
+    recorded_environment: str | None,
+    emitter_environment: str | None,
+    allowed: frozenset[str],
+) -> SifenRoute:
+    """Route of a document or event whose record agrees with its emitter.
+
+    Raises:
+        TaxEnvironmentError: ``sifen.environment_unknown``,
+            ``sifen.environment_mismatch`` or ``sifen.environment_not_allowed``.
+    """
+
+    environment = require_recorded_environment(
+        record=record, recorded=recorded_environment, emitter=emitter_environment
+    )
+    return allowed_route(environment, allowed=allowed)
+
+
+def _qr_link(signed_xml: str | None) -> str | None:
+    if not signed_xml:
+        return None
+    start = signed_xml.find(_QR_START)
+    if start == -1:
+        return None
+    end = signed_xml.find(_QR_END, start + len(_QR_START))
+    if end == -1:
+        return None
+    return signed_xml[start + len(_QR_START) : end].strip()

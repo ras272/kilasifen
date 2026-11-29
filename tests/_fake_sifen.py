@@ -27,6 +27,16 @@ _SERVICE_BY_PATH = {
 }
 
 
+#: ``gCamFuFD`` of a DE signed for the test environment. The worker refuses a
+#: signed DE whose QR link is not its route's (ADR-0006), so doubles of the
+#: emission engine sign with it too.
+TEST_QR_FIELD = (
+    "<gCamFuFD><dCarQR>"
+    "https://ekuatia.set.gov.py/consultas-test/qr?nVersion=150"
+    "</dCarQR></gCamFuFD>"
+)
+
+
 def soap12(body: str) -> str:
     return (
         '<env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">'
