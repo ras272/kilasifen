@@ -5,13 +5,17 @@ from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
+from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from kilasifen.api.app import create_app
+from kilasifen.api.deps import _emitter_repository, get_db_session, get_emitter_service
+from kilasifen.application.emitters.service import EmitterService
 from kilasifen.config import get_settings
 from kilasifen.infrastructure.db.base import Base
 from kilasifen.infrastructure.db.session import build_engine
 from kilasifen.testing.database import managed_test_database_url
+from kilasifen.testing.fiscal_profiles import fictional_fiscal_profile_payload
 
 API_KEY = "environment-key"
 _HEADERS = {"X-API-Key": API_KEY}
@@ -88,3 +92,83 @@ def test_an_unknown_environment_is_refused_by_the_contract(client: TestClient) -
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "request.validation_failed"
 
+
+def _reach_production(client: TestClient) -> None:
+    """Serve the emitter routes as an installation that reaches production."""
+
+    def production_emitter_service(session=Depends(get_db_session)):
+        return EmitterService(
+            _emitter_repository(session), deployment_tax_environment="production"
+        )
+
+    client.app.dependency_overrides[get_emitter_service] = production_emitter_service
+
+
+def _create_with_profile(client: TestClient, *, external_id: str, ruc: str, dv: str):
+    response = client.post(
+        "/v1/emitters",
+        headers=_HEADERS,
+        json={
+            "external_id": external_id,
+            "ruc": ruc,
+            "dv": dv,
+            "legal_name": "EMISOR FICTICIO SA",
+            "tax_environment": "test",
+            "fiscal_profile": fictional_fiscal_profile_payload(),
+        },
+    )
+    assert response.status_code == 201
+    return response.json()["data"]["emitter"]["id"]
+
+
+def _issue_factura(client: TestClient, emitter_id: str) -> None:
+    response = client.post(
+        f"/v1/emitters/{emitter_id}/documents/facturas",
+        headers=_HEADERS,
+        json={
+            "factura": {
+                "cliente": {
+                    "ruc": "80025298-5",
+                    "razon_social": "CLIENTE FICTICIO SA",
+                    "tipo_contribuyente": 2,
+                },
+                "items": [
+                    {"descripcion": "Servicio", "cantidad": 1, "precio_unitario": 1000}
+                ],
+            }
+        },
+    )
+    assert response.status_code == 201
+
+
+def test_an_emitter_that_issued_keeps_its_environment(client: TestClient) -> None:
+    fresh = _create_with_profile(client, external_id="fresh", ruc="44444401", dv="7")
+    issued = _create_with_profile(client, external_id="issued", ruc="80111111", dv="0")
+    _issue_factura(client, issued)
+    _reach_production(client)
+
+    moved = client.patch(
+        f"/v1/emitters/{fresh}",
+        headers=_HEADERS,
+        json={"tax_environment": "production"},
+    )
+    locked = client.patch(
+        f"/v1/emitters/{issued}",
+        headers=_HEADERS,
+        json={"tax_environment": "production"},
+    )
+    kept = client.patch(
+        f"/v1/emitters/{issued}",
+        headers=_HEADERS,
+        json={"tax_environment": "test", "legal_name": "EMISOR RENOMBRADO SA"},
+    )
+
+    assert moved.status_code == 200
+    assert moved.json()["data"]["emitter"]["tax_environment"] == "production"
+    assert locked.status_code == 409
+    assert locked.json()["error"]["code"] == "emitters.tax_environment_locked"
+    assert locked.json()["error"]["details"] == {"tax_environment": "test"}
+    assert kept.status_code == 200
+    fetched = client.get(f"/v1/emitters/{issued}", headers=_HEADERS)
+    assert fetched.json()["data"]["emitter"]["tax_environment"] == "test"
+    assert fetched.json()["data"]["emitter"]["legal_name"] == "EMISOR RENOMBRADO SA"

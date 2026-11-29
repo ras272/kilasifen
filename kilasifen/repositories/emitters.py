@@ -45,6 +45,15 @@ class EmitterRepository(ABC):
         """
 
     @abstractmethod
+    def has_issued(self, emitter_id: str) -> bool:
+        """Whether the emitter holds a number, a CDC or an event (ADR-0006).
+
+        True when it has a document or an event in any state, a numbering
+        series with a number in use, or a declared numbering adjustment: any
+        of them exists in the emitter's SIFEN environment only.
+        """
+
+    @abstractmethod
     def update_metadata(
         self,
         emitter_id: str,

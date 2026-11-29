@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.orm import Session
 
 from kilasifen.domain.common.errors import NotFoundError
@@ -18,7 +18,11 @@ from kilasifen.infrastructure.db.locks import run_with_lock_timeout
 from kilasifen.infrastructure.db.models import (
     ConsumerEmitterModel,
     ConsumerModel,
+    DocumentModel,
+    DocumentNumberingAdjustmentModel,
+    DocumentNumberingSequenceModel,
     EmitterModel,
+    EventModel,
 )
 from kilasifen.repositories.emitters import EmitterRepository
 
@@ -105,6 +109,18 @@ class SqlAlchemyEmitterRepository(EmitterRepository):
             .where(EmitterModel.id == emitter_id)
             .with_for_update()
         )
+
+    def has_issued(self, emitter_id: str) -> bool:
+        issued = (
+            exists().where(DocumentModel.emitter_id == emitter_id),
+            exists().where(EventModel.emitter_id == emitter_id),
+            exists().where(
+                DocumentNumberingSequenceModel.emitter_id == emitter_id,
+                DocumentNumberingSequenceModel.last_number > 0,
+            ),
+            exists().where(DocumentNumberingAdjustmentModel.emitter_id == emitter_id),
+        )
+        return bool(self.session.scalar(select(or_(*issued))))
 
     def update_metadata(
         self,

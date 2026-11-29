@@ -126,10 +126,15 @@ class EmitterService:
         csc_id: str | None,
         fiscal_profile: EmitterFiscalProfile | None = None,
     ) -> EmitterSummary:
-        """Update metadata, secrets or the fiscal profile (replaced whole)."""
+        """Update metadata, secrets or the fiscal profile (replaced whole).
+
+        ``tax_environment`` changes only while the emitter has not issued
+        (ADR-0006); repeating the current one is not a change.
+        """
 
         if tax_environment is not None:
             self._validate_tax_environment(tax_environment)
+            self._require_changeable_environment(emitter_id, tax_environment)
         if legal_name is not None:
             validate_legal_name(legal_name)
         csc, csc_id = _validated_csc(csc, csc_id)
@@ -169,6 +174,30 @@ class EmitterService:
             raise UnprocessableEntityError(
                 "emitters.tax_environment_mismatch",
                 details={"allowed": sorted(self.allowed_tax_environments)},
+            )
+
+    def _require_changeable_environment(
+        self, emitter_id: str, tax_environment: str
+    ) -> None:
+        """Refuse moving an emitter that has issued to another environment.
+
+        No number, CDC or event of an emitter may exist under two SIFEN
+        environments. The emitter row is locked first: document and event
+        creation and numbering declarations take the same lock before they
+        issue anything, so none of them slips in while this decides.
+        """
+
+        if self.repository.get_status_for_update(emitter_id) is None:
+            raise NotFoundError("emitters.not_found")
+        current = self.repository.get_summary(emitter_id)
+        if current is None:
+            raise NotFoundError("emitters.not_found")
+        if current.tax_environment == tax_environment:
+            return
+        if self.repository.has_issued(emitter_id):
+            raise ConflictError(
+                "emitters.tax_environment_locked",
+                details={"tax_environment": current.tax_environment},
             )
 
     def deactivate_emitter(self, emitter_id: str) -> EmitterSummary:
