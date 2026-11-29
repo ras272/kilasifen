@@ -356,6 +356,7 @@ def get_numbering_series_service(
     return NumberingSeriesService(
         sequence_repository=SqlAlchemyDocumentNumberingSequenceRepository(session),
         emitter_repository=_emitter_repository(session),
+        deployment_tax_environment=get_settings().sifen_environment,
     )
 
 
@@ -398,6 +399,7 @@ def get_document_service(
         raw_payload_policy=require_signable_raw_payload,
         clock=clock,
         nominations=NominationLookup(SqlAlchemyEventRepository(session)),
+        deployment_tax_environment=settings.sifen_environment,
     )
 
 
@@ -467,6 +469,7 @@ def get_event_service(
         queue=outbox_queue,
         database_url=settings.database_url,
         encryption_key=settings.encryption_key,
+        deployment_tax_environment=settings.sifen_environment,
     )
 
 

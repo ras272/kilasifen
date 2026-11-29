@@ -349,6 +349,11 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
   dirección sea la del servidor oficial de ese ambiente antes de conectarse. Un
   ambiente desconocido, no permitido o mal ruteado no envía nada; en los
   workers es una falla final `environment_refused`, nunca un reenvío.
+- Lo que la instalación no alcanza se rechaza al crearse: un documento (tipado
+  o raw), un evento o una declaración de numeración de un emisor fuera del
+  conjunto permitido responde `422 sifen.environment_not_allowed` antes de
+  reservar un número o guardar nada; un reintento idempotente sigue devolviendo
+  el documento existente.
 - El ambiente de un emisor queda fijo cuando emitió: con un documento o evento
   en cualquier estado, una serie con números usados o un ajuste de numeración,
   cambiarlo responde `409 emitters.tax_environment_locked`.

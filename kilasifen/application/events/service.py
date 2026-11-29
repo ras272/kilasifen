@@ -40,6 +40,8 @@ from kilasifen.domain.documents.models import Document
 from kilasifen.domain.documents.receiver import ReceiverRuleError
 from kilasifen.domain.emitters.environments import (
     TaxEnvironmentError,
+    allowed_tax_environments,
+    require_allowed_tax_environment,
     require_recorded_environment,
 )
 from kilasifen.domain.events.inutilization import (
@@ -157,7 +159,12 @@ class EventJobQueue(Protocol):
 
 
 class EventService:
-    """Use cases for fiscal event lifecycle."""
+    """Use cases for fiscal event lifecycle.
+
+    ``deployment_tax_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``, how far
+    the installation reaches: a new event is refused when its emitter's
+    environment is outside it (ADR-0006).
+    """
 
     def __init__(
         self,
@@ -176,6 +183,7 @@ class EventService:
         database_url: str | None = None,
         encryption_key: str | None = None,
         query_gateway: SifenQueryGateway | None = None,
+        deployment_tax_environment: str = "test",
     ):
         self.event_repository = event_repository
         self.emitter_repository = emitter_repository
@@ -192,6 +200,9 @@ class EventService:
         self.database_url = database_url
         self.encryption_key = encryption_key
         self.query_gateway = query_gateway
+        self.allowed_tax_environments = allowed_tax_environments(
+            deployment_tax_environment
+        )
 
     def create_event(
         self,
@@ -202,7 +213,7 @@ class EventService:
         input_payload: dict | None,
     ) -> tuple[Event, Job]:
         emitter, _certificate, certificate_bytes, certificate_password = (
-            self._resolve_emitter_and_active_certificate(emitter_id)
+            self._resolve_emitter_for_new_event(emitter_id)
         )
 
         self._get_document_for_emitter(emitter_id=emitter_id, document_id=document_id)
@@ -226,7 +237,7 @@ class EventService:
         motivo: str,
     ) -> tuple[Event, Job]:
         emitter, _certificate, certificate_bytes, certificate_password = (
-            self._resolve_emitter_and_active_certificate(emitter_id)
+            self._resolve_emitter_for_new_event(emitter_id)
         )
         document = self._get_document_for_emitter(
             emitter_id=emitter_id, document_id=document_id
@@ -287,7 +298,7 @@ class EventService:
         """
 
         emitter, _certificate, certificate_bytes, certificate_password = (
-            self._resolve_emitter_and_active_certificate(emitter_id)
+            self._resolve_emitter_for_new_event(emitter_id)
         )
         if self.inutilized_range_repository is None:
             raise RuntimeError("inutilized_range_repository is required")
@@ -472,7 +483,7 @@ class EventService:
         """
 
         emitter, _certificate, certificate_bytes, certificate_password = (
-            self._resolve_emitter_and_active_certificate(emitter_id)
+            self._resolve_emitter_for_new_event(emitter_id)
         )
         document = self._get_document_for_emitter(
             emitter_id=emitter_id, document_id=document_id
@@ -1095,12 +1106,30 @@ class EventService:
         if timbrado not in numbers:
             raise UnprocessableEntityError("events.inutilize.unknown_timbrado")
 
+    def _resolve_emitter_for_new_event(self, emitter_id: str):
+        """Like the attempt's resolution, refused outside the installation's reach.
+
+        Runs before anything about the event is stored (ADR-0006).
+        """
+
+        emitter = self._locked_emitter(emitter_id)
+        require_allowed_tax_environment(
+            emitter.tax_environment, self.allowed_tax_environments
+        )
+        return (emitter, *self._active_certificate_material(emitter_id))
+
     def _resolve_emitter_and_active_certificate(self, emitter_id: str):
+        emitter = self._locked_emitter(emitter_id)
+        return (emitter, *self._active_certificate_material(emitter_id))
+
+    def _locked_emitter(self, emitter_id: str):
         require_active_emitter(self.emitter_repository, emitter_id)
         emitter = self.emitter_repository.get(emitter_id)
         if emitter is None:
             raise NotFoundError("emitters.not_found")
+        return emitter
 
+    def _active_certificate_material(self, emitter_id: str):
         certificate = self.certificate_repository.get_active_for_emitter(emitter_id)
         if certificate is None:
             raise ConflictError("certificates.active_required")
@@ -1111,7 +1140,7 @@ class EventService:
         certificate_password = self.certificate_store.decrypt_text(
             certificate.encrypted_password
         )
-        return emitter, certificate, certificate_bytes, certificate_password
+        return certificate, certificate_bytes, certificate_password
 
     def _get_document_for_emitter(
         self, *, emitter_id: str, document_id: str

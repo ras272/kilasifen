@@ -881,6 +881,7 @@ def _build_event_service(
             session
         ),
         webhook_publisher=webhook_publisher,
+        deployment_tax_environment=settings.sifen_environment,
     )
 
 

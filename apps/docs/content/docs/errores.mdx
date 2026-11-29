@@ -169,7 +169,7 @@ ERP para revisarlos.
 | `sandbox.test_emitter_required` | `422` | `X-Kila-Test-Outcome` sólo funciona para un emisor con `tax_environment: test` (`details.required_tax_environment`). Ver [Sandbox](/docs/sandbox). |
 | `emitters.tax_environment_mismatch` | `422` | La instalación no permite ese ambiente para el emisor; los permitidos van en `details.allowed`. Ver [Emisores](/docs/emisores). |
 | `emitters.tax_environment_locked` | `409` | El emisor ya emitió: su ambiente no cambia (`details.tax_environment`). |
-| `sifen.environment_not_allowed` | `422` | La instalación no permite el ambiente del emisor para esa consulta (`details.tax_environment`, `details.allowed`). |
+| `sifen.environment_not_allowed` | `422` | La instalación no alcanza el ambiente del emisor (`details.tax_environment`, `details.allowed`): no crea documentos, eventos ni declaraciones de numeración para él y no lo consulta. Un reintento idempotente de un documento que ya existe sigue devolviéndolo. |
 | `sifen.environment_mismatch` | `422` | El ambiente que registró el documento no es el de su emisor (`details.recorded`, `details.emitter`); no se consulta nada. |
 | `sifen.environment_qr_mismatch` | `422` | El XML firmado del documento no tiene el QR del ambiente al que iría la consulta, o el documento no tiene XML firmado; no se consulta nada. |
 | `limits.rate_exceeded`, `limits.concurrency_exceeded` | `429` | Límite de la credencial: esperar `Retry-After`. |

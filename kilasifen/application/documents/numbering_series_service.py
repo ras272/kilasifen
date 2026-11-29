@@ -28,6 +28,10 @@ from kilasifen.domain.documents.numbering import (
     NumberingAdjustment,
     NumberingSeries,
 )
+from kilasifen.domain.emitters.environments import (
+    allowed_tax_environments,
+    require_allowed_tax_environment,
+)
 from kilasifen.repositories.document_numbering_sequences import (
     DocumentNumberingSequenceRepository,
 )
@@ -43,9 +47,19 @@ class NumberingSeriesService:
         self,
         sequence_repository: DocumentNumberingSequenceRepository,
         emitter_repository: EmitterRepository,
+        deployment_tax_environment: str = "test",
     ):
+        """``deployment_tax_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``.
+
+        A numbering declaration is refused for an emitter whose environment
+        the installation does not reach (ADR-0006).
+        """
+
         self.sequence_repository = sequence_repository
         self.emitter_repository = emitter_repository
+        self.allowed_tax_environments = allowed_tax_environments(
+            deployment_tax_environment
+        )
 
     def list_series(self, emitter_id: str) -> list[NumberingSeries]:
         """Every series the emitter has, in a stable order."""
@@ -111,6 +125,7 @@ class NumberingSeriesService:
         _validate_last_number(last_number)
         # Locks the emitter row: document creation takes the same lock first.
         require_active_emitter(self.emitter_repository, emitter_id)
+        self._require_allowed_environment(emitter_id)
         key = {
             "emitter_id": emitter_id,
             "establishment": establishment,
@@ -156,6 +171,14 @@ class NumberingSeriesService:
             },
         )
         return self._describe(sequence, in_use=False)
+
+    def _require_allowed_environment(self, emitter_id: str) -> None:
+        emitter = self.emitter_repository.get_summary(emitter_id)
+        if emitter is None:
+            raise NotFoundError("emitters.not_found")
+        require_allowed_tax_environment(
+            emitter.tax_environment, self.allowed_tax_environments
+        )
 
     def _require_emitter(self, emitter_id: str) -> None:
         if self.emitter_repository.get(emitter_id) is None:

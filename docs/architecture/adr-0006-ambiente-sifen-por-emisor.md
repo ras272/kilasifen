@@ -57,6 +57,16 @@ instalación» pide ahora «dentro del conjunto permitido». Un valor que no es
 `test` ni `production` es un error (`sifen.environment_unknown`), nunca un
 conjunto vacío ni un valor por defecto.
 
+Lo que la instalación no alcanza se rechaza también al crearse, no sólo al
+enviarse: un documento (tipado o por la ruta raw), un evento (cancelación,
+inutilización, nominación o el alta genérica) o una declaración de numeración
+de un emisor fuera del conjunto responde `422 sifen.environment_not_allowed`
+antes de reservar un número o de guardar nada. Un reintento idempotente de un
+documento que ya existe sigue devolviendo ese documento. `DocumentService`,
+`EventService` y `NumberingSeriesService` reciben el alcance de la instalación
+con la misma convención que `EmitterService` (`deployment_tax_environment`),
+y `api/deps.py` y el worker les pasan `KILA_SIFEN_SIFEN_ENVIRONMENT`.
+
 ### 2. Ruteo
 
 Toda llamada al SIFEN (recepción de DE, consulta de DE, consulta de RUC y
@@ -182,7 +192,8 @@ simulador nunca abre una conexión.
 
 | Regla | Dónde |
 |-------|-------|
-| Conjunto permitido | `domain/emitters/environments.py` `allowed_tax_environments`; lo usan `EmitterService`, `KilaSifenEmissionEngine`, `KilaSifenEventGateway`, `KilaSifenQueryGateway` y el worker de documentos |
+| Conjunto permitido | `domain/emitters/environments.py` `allowed_tax_environments`; lo usan `EmitterService`, `DocumentService`, `EventService`, `NumberingSeriesService`, `KilaSifenEmissionEngine`, `KilaSifenEventGateway`, `KilaSifenQueryGateway` y el worker de documentos |
+| Alta de documentos, eventos y numeración | `DocumentService._create_document` (después del reintento idempotente), `EventService._resolve_emitter_for_new_event`, `NumberingSeriesService.set_last_number` |
 | Alta y cambio de emisor | `application/emitters/service.py` `EmitterService.create_emitter` y `update_emitter` (`emitters.tax_environment_mismatch`) |
 | Ambiente fijo después de emitir | `EmitterService.update_emitter`; `infrastructure/db/repositories/emitters.py` `has_issued` |
 | Ruteo explícito y servidor | `infrastructure/sifen/routing.py` `sifen_route`, `allowed_route`, `record_route` y `SifenRoute.endpoint` |
@@ -222,7 +233,8 @@ Después del cambio:
   certificado y su timbrado reales.
 
 Volver de `production` a `test` deja a los emisores de producción fuera del
-conjunto permitido: sus envíos y consultas se rechazan antes de la red
+conjunto permitido: sus documentos, eventos y declaraciones de numeración
+nuevos se rechazan al crearse, y sus envíos y consultas antes de la red
 (`sifen.environment_not_allowed`), sin perder datos.
 
 ## Consecuencias

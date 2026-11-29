@@ -31,7 +31,11 @@ from kilasifen.domain.documents.kude_availability import (
     normalize_kude_status,
 )
 from kilasifen.domain.documents.models import Document
-from kilasifen.domain.emitters.environments import require_known_tax_environment
+from kilasifen.domain.emitters.environments import (
+    allowed_tax_environments,
+    require_allowed_tax_environment,
+    require_known_tax_environment,
+)
 from kilasifen.domain.jobs.models import Job
 from kilasifen.domain.sandbox import SandboxOutcome
 from kilasifen.repositories.documents import DocumentRepository
@@ -64,7 +68,12 @@ class RawDocumentPayloadPolicy(Protocol):
 
 
 class DocumentService:
-    """Use cases for documents."""
+    """Use cases for documents.
+
+    ``deployment_tax_environment`` is ``KILA_SIFEN_SIFEN_ENVIRONMENT``, how far
+    the installation reaches: a new document is refused when its emitter's
+    environment is outside it (ADR-0006).
+    """
 
     def __init__(
         self,
@@ -80,6 +89,7 @@ class DocumentService:
         raw_payload_policy: RawDocumentPayloadPolicy | None = None,
         clock: Callable[[], datetime] = paraguay_now,
         nominations: NominationLookup | None = None,
+        deployment_tax_environment: str = "test",
     ):
         self.document_repository = document_repository
         self.emitter_repository = emitter_repository
@@ -92,6 +102,9 @@ class DocumentService:
         self.raw_payload_policy = raw_payload_policy
         self.clock = clock
         self.nominations = nominations
+        self.allowed_tax_environments = allowed_tax_environments(
+            deployment_tax_environment
+        )
 
     def create_document(
         self,
@@ -183,6 +196,12 @@ class DocumentService:
                 if existing_job is None:
                     raise ConflictError("jobs.missing_for_document")
                 return existing, existing_job, True
+
+        # A replay still returns its document; a new one is refused before a
+        # number is reserved or anything is stored (ADR-0006).
+        require_allowed_tax_environment(
+            sifen_environment, self.allowed_tax_environments
+        )
 
         if external_id:
             existing_external = self.document_repository.get_by_external_id(
