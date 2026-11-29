@@ -3,14 +3,37 @@ from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
+from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
 from kilasifen.api.app import create_app
+from kilasifen.api.deps import (
+    _emitter_repository,
+    get_db_session,
+    get_document_service,
+    get_emitter_service,
+    get_fiscal_clock,
+)
+from kilasifen.application.documents.numbering_service import (
+    DocumentNumberingService,
+)
+from kilasifen.application.documents.service import DocumentService
+from kilasifen.application.emitters.service import EmitterService
+from kilasifen.application.jobs.service import JobService
+from kilasifen.application.sandbox.service import SandboxOutcomePolicy
 from kilasifen.config import get_settings
 from kilasifen.infrastructure.db.base import Base
 from kilasifen.infrastructure.db.models import EmitterModel
+from kilasifen.infrastructure.db.repositories.document_numbering_sequences import (
+    SqlAlchemyDocumentNumberingSequenceRepository,
+)
+from kilasifen.infrastructure.db.repositories.documents import (
+    SqlAlchemyDocumentRepository,
+)
+from kilasifen.infrastructure.db.repositories.jobs import SqlAlchemyJobRepository
 from kilasifen.infrastructure.db.session import build_engine, session_scope
+from kilasifen.infrastructure.sifen.raw_xml_policy import require_signable_raw_payload
 from kilasifen.testing.database import managed_test_database_url
 from kilasifen.testing.fiscal_profiles import fictional_fiscal_profile_payload
 
@@ -242,3 +265,92 @@ def test_api_rejects_sandbox_header_for_a_production_emitter_before_creating_doc
         headers={"X-API-Key": API_KEY},
     )
     assert listed.json()["data"]["pagination"]["count"] == 0
+
+
+def _reach_production(client: TestClient) -> None:
+    """Serve emitters and documents as an installation reaching production.
+
+    The services get the reach the API wiring passes from
+    ``KILA_SIFEN_SIFEN_ENVIRONMENT=production``; a real production runtime
+    also needs PostgreSQL and Redis, which these tests do not start.
+    """
+
+    def emitter_service(session=Depends(get_db_session)):
+        return EmitterService(
+            _emitter_repository(session), deployment_tax_environment="production"
+        )
+
+    def document_service(
+        session=Depends(get_db_session), clock=Depends(get_fiscal_clock)
+    ):
+        return DocumentService(
+            document_repository=SqlAlchemyDocumentRepository(session),
+            emitter_repository=_emitter_repository(session),
+            job_service=JobService(SqlAlchemyJobRepository(session)),
+            numbering_service=DocumentNumberingService(
+                SqlAlchemyDocumentNumberingSequenceRepository(session)
+            ),
+            sandbox_policy=SandboxOutcomePolicy(),
+            raw_payload_policy=require_signable_raw_payload,
+            clock=clock,
+            deployment_tax_environment="production",
+        )
+
+    client.app.dependency_overrides[get_emitter_service] = emitter_service
+    client.app.dependency_overrides[get_document_service] = document_service
+
+
+def _create(client: TestClient, *, ruc: str, dv: str, tax_environment: str) -> str:
+    response = client.post(
+        "/v1/emitters",
+        headers={"X-API-Key": API_KEY},
+        json={
+            "external_id": f"reach-{tax_environment}",
+            "ruc": ruc,
+            "dv": dv,
+            "legal_name": "EMISOR FICTICIO SA",
+            "tax_environment": tax_environment,
+            "fiscal_profile": fictional_fiscal_profile_payload(),
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["data"]["emitter"]["id"]
+
+
+def test_a_production_reach_honours_the_header_only_for_its_test_emitter(
+    client: TestClient,
+) -> None:
+    _reach_production(client)
+    test_emitter = _create(client, ruc="44444401", dv="7", tax_environment="test")
+    production_emitter = _create(
+        client, ruc="80111111", dv="0", tax_environment="production"
+    )
+
+    def factura(emitter: str, **headers):
+        return client.post(
+            f"/v1/emitters/{emitter}/documents/facturas",
+            headers={"X-API-Key": API_KEY, **headers},
+            json=_factura("Servicio"),
+        )
+
+    honoured = factura(test_emitter, **{"X-Kila-Test-Outcome": "approved"})
+    refused = factura(production_emitter, **{"X-Kila-Test-Outcome": "approved"})
+    real = factura(production_emitter)
+
+    assert honoured.status_code == 201
+    honoured_document = honoured.json()["data"]["document"]
+    assert honoured_document["payload_snapshot"]["sandbox"]["outcome"] == "approved"
+    assert honoured_document["sifen_environment"] == "test"
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "sandbox.test_emitter_required"
+    # The refused request stored nothing: the only production document is the
+    # one created without the header, recorded for production.
+    assert real.status_code == 201
+    real_document = real.json()["data"]["document"]
+    assert real_document["sifen_environment"] == "production"
+    assert "sandbox" not in (real_document["payload_snapshot"] or {})
+    listed = client.get(
+        f"/v1/emitters/{production_emitter}/documents",
+        headers={"X-API-Key": API_KEY},
+    )
+    assert listed.json()["data"]["pagination"]["count"] == 1
