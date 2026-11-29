@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from kilasifen.engine.sdk.errors import SifenValidationError
+from kilasifen.domain.emitters.environments import TaxEnvironmentError
 from kilasifen.infrastructure.kude.data_extractor import extract_kude_data
 from tests.infrastructure.test_kude_pdf import _document_for_scenario, _emitter
 
@@ -39,7 +39,9 @@ def test_the_kude_follows_the_documents_record(
 def test_an_unknown_environment_is_never_printed_as_production(
     environment: str,
 ) -> None:
-    with pytest.raises(SifenValidationError, match="environment_unknown"):
+    with pytest.raises(TaxEnvironmentError) as refused:
         extract_kude_data(
             document=_document(environment), emitter=_emitter(ambiente="production")
         )
+
+    assert refused.value.code == "sifen.environment_unknown"

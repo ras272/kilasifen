@@ -188,8 +188,8 @@ simulador nunca abre una conexión.
   respuesta del otro, aunque el registro y el emisor se hayan reescrito a
   mano: un documento o evento que pudo llegar al SIFEN conserva su duda.
 - El KuDE imprime el ambiente que registró el documento y rechaza uno
-  desconocido (`documents.kude.environment_unknown`) en lugar de rotularlo
-  como producción.
+  desconocido con la misma regla que todo lo demás
+  (`422 sifen.environment_unknown`), en lugar de rotularlo como producción.
 - El nombre del emisor de un DE de producción no puede ser el literal de
   pruebas del MT (1263): lo rechaza el builder al armarlo
   (`documents.emisor.test_name_in_production`). Como el QR ya delata el

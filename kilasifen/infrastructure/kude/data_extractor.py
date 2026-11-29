@@ -10,6 +10,7 @@ from __future__ import annotations
 from xml.etree import ElementTree as ET
 
 from kilasifen.domain.documents.models import Document
+from kilasifen.domain.emitters.environments import require_known_tax_environment
 from kilasifen.domain.emitters.models import Emitter
 from kilasifen.engine.sdk.errors import SifenValidationError
 
@@ -359,12 +360,13 @@ def _kude_environment(tax_environment: str | None) -> tuple[str, str]:
     """Label and portal of the environment the document belongs to (ADR-0006).
 
     An unknown value is refused, never printed as production.
+
+    Raises:
+        TaxEnvironmentError: ``sifen.environment_unknown`` (a 422), the same
+            rule as every other use of an environment.
     """
 
-    environment = _KUDE_ENVIRONMENTS.get(str(tax_environment))
-    if environment is None:
-        raise SifenValidationError("documents.kude.environment_unknown")
-    return environment
+    return _KUDE_ENVIRONMENTS[require_known_tax_environment(tax_environment)]
 
 
 def _required(parent: ET.Element, name: str) -> ET.Element:

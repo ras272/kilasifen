@@ -476,8 +476,8 @@ todavía importa `pysifen`, aplicar primero la primera fila y después el resto.
 ### Changed
 
 - El KuDE imprime el ambiente que registró el documento y rechaza uno
-  desconocido (`documents.kude.environment_unknown`) en lugar de rotularlo
-  como producción.
+  desconocido con `422 sifen.environment_unknown` en lugar de rotularlo como
+  producción.
 - `PreloadedWorker`: el worker de RQ carga el código de los jobs y compila los
   XSD una sola vez, antes de bifurcar cada job; antes cada documento, evento o
   webhook pagaba alrededor de 1 s de imports. Compose y el runbook de Railway

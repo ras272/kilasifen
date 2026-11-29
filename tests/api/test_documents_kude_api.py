@@ -8,11 +8,13 @@ from pathlib import Path
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 
 from kilasifen.api.app import create_app
 from kilasifen.config import get_settings
 from kilasifen.engine.sdk.fiscal import build_qr_payload_from_signed_xml
 from kilasifen.infrastructure.db.base import Base
+from kilasifen.infrastructure.db.models import DocumentModel
 from kilasifen.infrastructure.db.repositories.documents import (
     SqlAlchemyDocumentRepository,
 )
@@ -417,3 +419,30 @@ def test_get_kude_data_qr_is_the_dcarqr_of_the_signed_xml(client: TestClient):
         environment="test",
     )["url"]
     assert body["qr"]["url"] == expected
+
+
+@pytest.mark.parametrize("path", ["kude", "kude/data"])
+def test_a_document_with_an_unknown_environment_gets_a_422_not_a_500(
+    client: TestClient, path: str
+):
+    emitter = _create_emitter(client, external_id="erp-a", ruc="44444401", dv="7")
+    document = _create_document_with_signed_xml(
+        client,
+        emitter_id=emitter["id"],
+        scenario_name="factura_b2b_iva10",
+        document_type="factura",
+    )
+    with session_scope(client.app.state.session_factory) as session:
+        session.execute(
+            update(DocumentModel)
+            .where(DocumentModel.id == document["id"])
+            .values(sifen_environment="staging")
+        )
+
+    response = client.get(
+        f"/v1/emitters/{emitter['id']}/documents/{document['id']}/{path}",
+        headers={"X-API-Key": API_KEY},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "sifen.environment_unknown"
